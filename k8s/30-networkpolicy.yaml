@@ -1,0 +1,40 @@
+# Cloisonnement reseau du namespace "catalog".
+# 1) Tout est interdit par defaut (entrant ET sortant).
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: default-deny-all
+  namespace: catalog
+spec:
+  podSelector: {}
+  policyTypes: ["Ingress", "Egress"]
+---
+# 2) catalog-api : seul le port HTTP 8080 est ouvert en entree ;
+#    en sortie, uniquement la resolution DNS (kube-dns). Aucun acces Internet.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: catalog-api
+  namespace: catalog
+spec:
+  podSelector:
+    matchLabels:
+      app: catalog-api
+  policyTypes: ["Ingress", "Egress"]
+  ingress:
+    - ports:
+        - protocol: TCP
+          port: 8080
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+          podSelector:
+            matchLabels:
+              k8s-app: kube-dns
+      ports:
+        - protocol: UDP
+          port: 53
+        - protocol: TCP
+          port: 53

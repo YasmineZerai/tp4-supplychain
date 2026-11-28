@@ -1,0 +1,8 @@
+# Namespace applicatif. Pod Security Admission "restricted" en plus de Kyverno (defense en profondeur).
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: catalog
+  labels:
+    pod-security.kubernetes.io/enforce: restricted
+    pod-security.kubernetes.io/enforce-version: latest
