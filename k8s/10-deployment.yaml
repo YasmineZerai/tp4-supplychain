@@ -30,7 +30,7 @@ spec:
       containers:
         - name: catalog-api
           # Reference IMMUABLE par digest SHA-256 (le digest signe par la CI, voir etape 3).
-          image: ghcr.io/yasminezerai/catalog-api@sha256:0000000000000000000000000000000000000000000000000000000000000000
+          image: ghcr.io/yasminezerai/tp4-supplychain@sha256:8dafb214f208a60fd11a5fdf4124437dffb173c948ea9e83076cb0eaae58f9bd
           imagePullPolicy: IfNotPresent
           ports:
             - name: http
