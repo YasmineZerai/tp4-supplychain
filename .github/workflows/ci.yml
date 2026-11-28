@@ -1,0 +1,35 @@
+name: DevSecOps Supply Chain
+on:
+  push:
+  pull_request:
+
+# Moindre privilege : lecture seule par defaut, droits ajoutes job par job.
+permissions:
+  contents: read
+
+env:
+  GITLEAKS_VERSION: "8.30.1"
+  TRIVY_VERSION: "0.76.2"
+  SYFT_VERSION: "1.57.2"
+  COSIGN_VERSION: "2.6.4"
+  IMAGE: ghcr.io/yasminezerai/catalog-api
+
+jobs:
+  # 1. Secrets : premier controle, bloquant. Tout le reste en depend (needs).
+  secret-scan:
+    name: "1. secret-scan (Gitleaks, historique complet)"
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0          # TOUT l'historique, pas seulement le dernier commit
+      - name: Installer Gitleaks (version epinglee + SHA-256)
+        run: bash .github/scripts/install-tools.sh gitleaks
+      - name: Scanner l'historique Git
+        run: gitleaks git . --redact --verbose --report-format json --report-path gitleaks-report.json
+      - name: Conserver le rapport
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: gitleaks-report
+          path: gitleaks-report.json

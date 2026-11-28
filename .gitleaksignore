@@ -1,0 +1,5 @@
+# Cle Stripe exposee dans le commit initial de375aa : REVOQUEE et remplacee (rotation),
+# la nouvelle cle est chiffree avec SOPS (k8s/secret.enc.yaml).
+# Elle reste dans l'historique Git (deja clone/pousse) mais ne donne plus acces a rien :
+# on l'accepte ici explicitement, par son empreinte exacte (et seulement elle).
+de375aa9523fcf0d407c59a8a044171289684ae6:app/app.py:stripe-access-token:5

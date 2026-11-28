@@ -1,0 +1,7 @@
+# SOPS : tout fichier "secret*.yaml" est chiffre pour la cle publique Age ci-dessous.
+# Seuls les champs data/stringData sont chiffres : le reste du manifeste reste lisible en revue.
+# La cle PRIVEE Age est hors du depot (%APPDATA%\sops\age\keys.txt).
+creation_rules:
+  - path_regex: secret.*\.yaml$
+    encrypted_regex: ^(data|stringData)$
+    age: age1vvrtyu80hud96yeyfupv3n4sg5g2qpatepz93q6x8v89qdc0mf4sf2epme

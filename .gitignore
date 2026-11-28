@@ -1,0 +1,9 @@
+# Cles et secrets : JAMAIS dans le depot
+*.key
+cosign.password
+keys.txt
+.env
+*.dec.yaml
+# Artefacts locaux
+reports/ci-*/
+__pycache__/
