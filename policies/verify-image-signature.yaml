@@ -1,0 +1,43 @@
+# Politique 1 (Enforce) : toute image deployee dans le namespace "catalog" doit etre
+# signee avec la cle PRIVEE du pipeline CI. Kyverno verifie avec la cle PUBLIQUE ci-dessous.
+# Une image construite et poussee a la main (sans passer par la CI) est donc refusee
+# par l'API Kubernetes, meme si le developpeur a les droits "kubectl apply".
+apiVersion: kyverno.io/v1
+kind: ClusterPolicy
+metadata:
+  name: verify-image-signature
+  annotations:
+    policies.kyverno.io/title: Images signees par la CI (Cosign)
+    policies.kyverno.io/severity: high
+spec:
+  webhookTimeoutSeconds: 30
+  background: false
+  rules:
+    - name: require-ci-cosign-signature
+      match:
+        any:
+          - resources:
+              kinds: ["Pod"]
+              namespaces: ["catalog"]
+      verifyImages:
+        - imageReferences: ["*"]
+          failureAction: Enforce
+          required: true
+          verifyDigest: true       # l'image doit etre referencee par digest...
+          mutateDigest: true       # ...un tag est remplace par le digest verifie
+          imageRegistryCredentials:
+            secrets: ["ghcr-pull"] # lecture des signatures sur GHCR (secret dans le namespace kyverno)
+          attestors:
+            - count: 1
+              entries:
+                - keys:
+                    publicKeys: |-
+                      -----BEGIN PUBLIC KEY-----
+                      MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEcEDMYUuoLIp1YXhNwJmllIJYOSm9
+                      9pqdy8wmRNlFwE0pS0et5j4c3kjBxQFWvsIqCd2Ex6gV9QVetMJbPyazMQ==
+                      -----END PUBLIC KEY-----
+                    signatureAlgorithm: sha256
+                    rekor:
+                      ignoreTlog: true   # confiance ancree dans la cle du pipeline (pas de journal public)
+                    ctlog:
+                      ignoreSCT: true
