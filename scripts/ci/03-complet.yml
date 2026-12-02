@@ -1,0 +1,142 @@
+name: DevSecOps Supply Chain
+on:
+  push:
+  pull_request:
+
+# Moindre privilege : lecture seule par defaut, droits ajoutes job par job.
+permissions:
+  contents: read
+
+env:
+  GITLEAKS_VERSION: "8.30.1"
+  TRIVY_VERSION: "0.76.2"
+  SYFT_VERSION: "1.57.2"
+  COSIGN_VERSION: "2.6.4"
+  IMAGE: ghcr.io/yasminezerai/tp4-supplychain
+
+jobs:
+  # 1. Secrets : premier controle, bloquant. Tout le reste en depend (needs).
+  secret-scan:
+    name: "1. secret-scan (Gitleaks, historique complet)"
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0          # TOUT l'historique, pas seulement le dernier commit
+      - name: Installer Gitleaks (version epinglee + SHA-256)
+        run: bash .github/scripts/install-tools.sh gitleaks
+      - name: Scanner l'historique Git
+        run: gitleaks git . --redact --verbose --report-format json --report-path gitleaks-report.json
+      - name: Conserver le rapport
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: gitleaks-report
+          path: gitleaks-report.json
+
+  # 2. IaC : manifestes Kubernetes + Dockerfile. Echec si HIGH ou CRITICAL.
+  iac-scan:
+    name: "2. iac-scan (Trivy config)"
+    needs: secret-scan
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Installer Trivy (version epinglee + SHA-256)
+        run: bash .github/scripts/install-tools.sh trivy
+      - name: Rapport complet (toutes gravites)
+        run: |
+          trivy config --format json --output trivy-config.json k8s
+          trivy config --format table k8s
+          trivy config --format table app
+      - name: Bloquer si non-conformite HIGH ou CRITICAL
+        run: |
+          trivy config --severity HIGH,CRITICAL --exit-code 1 k8s
+          trivy config --severity HIGH,CRITICAL --exit-code 1 app
+      - name: Conserver le rapport
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: trivy-config-report
+          path: trivy-config.json
+
+  # 3. Controles applicatifs : SAST (Bandit) et SCA (Trivy sur les dependances).
+  sast-sca:
+    name: "3. sast-sca (Bandit + Trivy fs)"
+    needs: secret-scan
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: SAST - Bandit (gravite MEDIUM et plus)
+        run: pipx run --spec bandit==1.9.4 bandit -r app -ll
+      - name: Installer Trivy (version epinglee + SHA-256)
+        run: bash .github/scripts/install-tools.sh trivy
+      - name: SCA - dependances Python (HIGH/CRITICAL bloquants)
+        run: trivy fs --scanners vuln --severity HIGH,CRITICAL --exit-code 1 app
+
+  # 4. Construction, scan, publication, SBOM et signature.
+  #    Ne demarre QUE si les controles 2 et 3 sont verts. Publication/signature : branche main uniquement.
+  build-sign:
+    name: "4. build, scan, SBOM, signature (Syft + Cosign)"
+    needs: [iac-scan, sast-sca]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write             # pousser l'image sur GHCR avec le GITHUB_TOKEN
+    steps:
+      - uses: actions/checkout@v4
+      - name: Installer Trivy, Syft et Cosign (versions epinglees + SHA-256)
+        run: |
+          bash .github/scripts/install-tools.sh trivy
+          bash .github/scripts/install-tools.sh syft
+          bash .github/scripts/install-tools.sh cosign
+      - name: Construire l'image
+        run: docker build -t "$IMAGE:${{ github.sha }}" app
+      - name: Scanner l'image AVANT publication (HIGH/CRITICAL corrigeables bloquants)
+        run: |
+          trivy image --scanners vuln,secret --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 "$IMAGE:${{ github.sha }}"
+          trivy image --format json --output trivy-image.json "$IMAGE:${{ github.sha }}"
+      - name: Generer le SBOM (Syft, CycloneDX)
+        run: |
+          syft "docker:$IMAGE:${{ github.sha }}" -o cyclonedx-json=sbom.cdx.json -o table
+      - name: Publier l'image sur GHCR
+        if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+        run: |
+          echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+          docker push "$IMAGE:${{ github.sha }}"
+          REF="$(docker inspect --format '{{index .RepoDigests 0}}' "$IMAGE:${{ github.sha }}")"
+          echo "REF=$REF" >> "$GITHUB_ENV"
+          echo "$REF" > image-ref.txt
+          echo "Image publiee : $REF"
+      - name: Signer l'image (Cosign, cle privee des secrets CI)
+        if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+        env:
+          COSIGN_PRIVATE_KEY: ${{ secrets.COSIGN_PRIVATE_KEY }}
+          COSIGN_PASSWORD: ${{ secrets.COSIGN_PASSWORD }}
+        run: |
+          # On signe le DIGEST (immuable), jamais un tag.
+          cosign sign --yes --key env://COSIGN_PRIVATE_KEY --tlog-upload=false "$REF"
+          # Le SBOM est attache a l'image sous forme d'attestation signee.
+          cosign attest --yes --key env://COSIGN_PRIVATE_KEY --tlog-upload=false \
+            --type cyclonedx --predicate sbom.cdx.json "$REF"
+      - name: Verifier la signature avec la cle publique du depot
+        if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+        run: |
+          cosign verify --key cosign.pub --insecure-ignore-tlog=true "$REF" | head -c 600; echo
+          cosign verify-attestation --key cosign.pub --insecure-ignore-tlog=true --type cyclonedx "$REF" > /dev/null
+          echo "Signature et attestation SBOM valides pour $REF"
+          {
+            echo "### Image publiee et signee"
+            echo ""
+            echo "\`$REF\`"
+            echo ""
+            echo "- SBOM CycloneDX : artefact \`supply-chain\` + attestation Cosign attachee a l'image"
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Conserver SBOM, rapport Trivy et reference de l'image
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: supply-chain
+          path: |
+            sbom.cdx.json
+            trivy-image.json
+            image-ref.txt

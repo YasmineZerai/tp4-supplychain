@@ -1,0 +1,9 @@
+# Cluster Kind du TP4 (1 noeud). catalog-api est exposee sur http://localhost:31480
+kind: Cluster
+apiVersion: kind.x-k8s.io/v1alpha4
+name: tp4
+nodes:
+  - role: control-plane
+    extraPortMappings:
+      - containerPort: 31480
+        hostPort: 31480

@@ -1,0 +1,461 @@
+﻿**********************
+Windows PowerShell transcript start
+Start time: 20261202211940
+Username: YASMINES-LAPTOP\zerai
+RunAs User: YASMINES-LAPTOP\zerai
+Configuration Name: 
+Machine: YASMINES-LAPTOP (Microsoft Windows NT 10.0.26200.0)
+Host Application: C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe -NoProfile -ExecutionPolicy Bypass -File C:\Users\zerai\tp4-supplychain\scripts\etape-4-kyverno.ps1
+Process ID: 2568
+PSVersion: 5.1.26100.9818
+PSEdition: Desktop
+PSCompatibleVersions: 1.0, 2.0, 3.0, 4.0, 5.0, 5.1.26100.9818
+BuildVersion: 10.0.26100.9818
+CLRVersion: 4.0.30319.42000
+WSManStackVersion: 3.0
+PSRemotingProtocolVersion: 2.3
+SerializationVersion: 1.1.0.1
+**********************
+La session gh n'a pas encore le droit 'write:packages' (registre GHCR).
+Un code va s'afficher et GitHub va s'ouvrir : valide l'autorisation, puis reviens ici.
+
+==============================================================================
+  TP4 DevSecOps - Supply Chain & Policy-as-Code  |  Etape 4 - Cluster Kubernetes local (Kind)
+  2026-12-02 21:23:05  |  YASMINES-LAPTOP
+==============================================================================
+
+PS> kind get clusters
+tp1
+tp2
+tp3
+tp4
+
+PS> kubectl get nodes -o wide
+NAME                STATUS   ROLES           AGE    VERSION   INTERNAL-IP   EXTERNAL-IP   OS-IMAGE                       KERNEL-VERSION                             CONTAINER-RUNTIME
+tp4-control-plane   Ready    control-plane   4d4h   v1.37.0   172.21.0.5    <none>        Debian GNU/Linux 13 (trixie)   6.6.87.1-microsoft-standard-WSL2 (amd64)   containerd://2.3.4
+[capture enregistree] docs\captures\E4_01_cluster_kind.png
+==============================================================================
+  TP4 DevSecOps - Supply Chain & Policy-as-Code  |  Etape 4 - Installation du moteur de politiques Kyverno (Helm)
+  2026-12-02 21:23:16  |  YASMINES-LAPTOP
+==============================================================================
+Chart kyverno 3.9.2  ->  Kyverno v1.19.2
+
+PS> helm list -n kyverno
+NAME   	NAMESPACE	REVISION	UPDATED                              	STATUS  	CHART        	APP VERSION
+kyverno	kyverno  	1       	2026-11-28 17:18:26.4674643 +0100 WAT	deployed	kyverno-3.9.2	v1.19.2
+
+PS> kubectl get pods -n kyverno
+NAME                                             READY   STATUS    RESTARTS         AGE
+kyverno-admission-controller-75c55c6475-mqjcq    1/1     Running   10 (9m31s ago)   4d4h
+kyverno-background-controller-7f5648c454-vsc7l   1/1     Running   10 (9m31s ago)   4d4h
+kyverno-cleanup-controller-6b96f7d9b-tq8tz       1/1     Running   12 (9m31s ago)   4d4h
+kyverno-reports-controller-7866559564-ghrnr      1/1     Running   11 (9m31s ago)   4d4h
+[capture enregistree] docs\captures\E4_02_kyverno_installe.png
+==============================================================================
+  TP4 DevSecOps - Supply Chain & Policy-as-Code  |  Etape 4 - Namespace applicatif et ClusterPolicy en mode Enforce
+  2026-12-02 21:23:25  |  YASMINES-LAPTOP
+==============================================================================
+
+PS> kubectl apply -f k8s/00-namespace.yaml
+namespace/catalog unchanged
+
+PS> kubectl create secret docker-registry ghcr-pull -n kyverno --docker-server=ghcr.io --docker-username=YasmineZerai --docker-password=********
+secret/ghcr-pull configured
+
+PS> kubectl create secret docker-registry ghcr-pull -n catalog --docker-server=ghcr.io --docker-username=YasmineZerai --docker-password=********
+secret/ghcr-pull configured
+
+PS> kubectl apply -f policies/
+Warning: kyverno.io/v1 ClusterPolicy is deprecated and will be removed in a future release; migrate to ValidatingPolicy, MutatingPolicy, GeneratingPolicy or ImageValidatingPolicy (policies.kyverno.io), see https://kyverno.io/docs/guides/migration-to-cel/
+clusterpolicy.kyverno.io/pod-hardening configured
+clusterpolicy.kyverno.io/verify-image-signature configured
+kubectl.exe : Warning: kyverno.io/v1 ClusterPolicy is deprecated and will be removed in a future release; migrate to 
+ValidatingPolicy, MutatingPolicy, GeneratingPolicy or ImageValidatingPolicy (policies.kyverno.io), see 
+https://kyverno.io/docs/guides/migration-to-cel/
+At C:\Users\zerai\tp4-supplychain\scripts\etape-4-kyverno.ps1:112 char:16
++ ...  $ready = @(& kubectl get clusterpolicy -o "jsonpath={range .items[*] ...
++                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (Warning: kyvern...gration-to-cel/:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+
+PS> kubectl get clusterpolicy
+Warning: kyverno.io/v1 ClusterPolicy is deprecated and will be removed in a future release; migrate to ValidatingPolicy, MutatingPolicy, GeneratingPolicy or ImageValidatingPolicy (policies.kyverno.io), see https://kyverno.io/docs/guides/migration-to-cel/
+NAME                     ADMISSION   BACKGROUND   READY   AGE    MESSAGE
+pod-hardening            true        true         True    4d3h   Ready
+verify-image-signature   true        false        True    4d3h   Ready
+
+PS> policies\verify-image-signature.yaml  (regle verifyImages)
+  background: false
+  rules:
+    - name: require-ci-cosign-signature
+      match:
+        any:
+          - resources:
+              kinds: ["Pod"]
+              namespaces: ["catalog"]
+      verifyImages:
+        - imageReferences: ["*"]
+          failureAction: Enforce
+          required: true
+          verifyDigest: true       # l'image doit etre referencee par digest...
+          mutateDigest: true       # ...un tag est remplace par le digest verifie
+          imageRegistryCredentials:
+            secrets: ["ghcr-pull"] # lecture des signatures sur GHCR (secret dans le namespace kyverno)
+          attestors:
+            - count: 1
+              entries:
+                - keys:
+                    publicKeys: |-
+                      -----BEGIN PUBLIC KEY-----
+                      MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEcEDMYUuoLIp1YXhNwJmllIJYOSm9
+                      9pqdy8wmRNlFwE0pS0et5j4c3kjBxQFWvsIqCd2Ex6gV9QVetMJbPyazMQ==
+                      -----END PUBLIC KEY-----
+                    signatureAlgorithm: sha256
+                    rekor:
+                      ignoreTlog: true   # confiance ancree dans la cle du pipeline (pas de journal public)
+                    ctlog:
+                      ignoreSCT: true
+[capture enregistree] docs\captures\E4_03_politiques_enforce.png
+==============================================================================
+  TP4 DevSecOps - Supply Chain & Policy-as-Code  |  Test T3 (a) - Image construite localement, poussee SANS passer par la CI
+  2026-12-02 21:23:44  |  YASMINES-LAPTOP
+==============================================================================
+PS> gh auth token | docker login ghcr.io -u YasmineZerai --password-stdin
+Login Succeeded
+
+PS> docker build -t ghcr.io/yasminezerai/tp4-supplychain:t3-local-non-signee app
+2026/12/02 21:23:59 http2: server: error reading preface from client //./pipe/dockerDesktopLinuxEngine: file has already been closed
+sha256:a95101ec59de35e9d82dae81bcf2235bf69ac719e144a8a1b3ac99380b375f82
+
+PS> docker push -q ghcr.io/yasminezerai/tp4-supplychain:t3-local-non-signee
+ghcr.io/yasminezerai/tp4-supplychain:t3-local-non-signee
+
+PS> cosign tree ghcr.io/yasminezerai/tp4-supplychain:t3-local-non-signee
+📦 Supply Chain Security Related artifacts for an image: ghcr.io/yasminezerai/tp4-supplychain:t3-local-non-signee
+No Supply Chain Security Related Artifacts found for image ghcr.io/yasminezerai/tp4-supplychain:t3-local-non-signee,
+ start creating one with simply running$ cosign sign <img>
+
+PS> kubectl apply -f reports\etape4\t3a-deployment-non-signee.yaml
+Error from server: error when applying patch:
+{"metadata":{"annotations":{"kubectl.kubernetes.io/last-applied-configuration":"{\"apiVersion\":\"apps/v1\",\"kind\":\"Deployment\",\"metadata\":{\"annotations\":{},\"labels\":{\"app\":\"catalog-api\"},\"name\":\"catalog-api\",\"namespace\":\"catalog\"},\"spec\":{\"replicas\":1,\"selector\":{\"matchLabels\":{\"app\":\"catalog-api\"}},\"template\":{\"metadata\":{\"labels\":{\"app\":\"catalog-api\"}},\"spec\":{\"automountServiceAccountToken\":false,\"containers\":[{\"env\":[{\"name\":\"API_KEY\",\"valueFrom\":{\"secretKeyRef\":{\"key\":\"API_KEY\",\"name\":\"catalog-api-secret\"}}}],\"image\":\"ghcr.io/yasminezerai/tp4-supplychain:t3-local-non-signee\",\"imagePullPolicy\":\"IfNotPresent\",\"livenessProbe\":{\"httpGet\":{\"path\":\"/health\",\"port\":\"http\"},\"initialDelaySeconds\":10,\"periodSeconds\":10},\"name\":\"catalog-api\",\"ports\":[{\"containerPort\":8080,\"name\":\"http\"}],\"readinessProbe\":{\"httpGet\":{\"path\":\"/health\",\"port\":\"http\"},\"periodSeconds\":5},\"resources\":{\"limits\":{\"cpu\":\"250m\",\"memory\":\"128Mi\"},\"requests\":{\"cpu\":\"50m\",\"memory\":\"64Mi\"}},\"securityContext\":{\"allowPrivilegeEscalation\":false,\"capabilities\":{\"drop\":[\"ALL\"]},\"privileged\":false,\"readOnlyRootFilesystem\":true,\"runAsGroup\":65532,\"runAsNonRoot\":true,\"runAsUser\":65532,\"seccompProfile\":{\"type\":\"RuntimeDefault\"}}}],\"imagePullSecrets\":[{\"name\":\"ghcr-pull\"}],\"securityContext\":{\"runAsGroup\":65532,\"runAsNonRoot\":true,\"runAsUser\":65532,\"seccompProfile\":{\"type\":\"RuntimeDefault\"}}}}}}\n"}},"spec":{"template":{"spec":{"$setElementOrder/containers":[{"name":"catalog-api"}],"containers":[{"image":"ghcr.io/yasminezerai/tp4-supplychain:t3-local-non-signee","name":"catalog-api"}]}}}}
+to:
+Resource: "apps/v1, Resource=deployments", GroupVersionKind: "apps/v1, Kind=Deployment"
+Name: "catalog-api", Namespace: "catalog"
+for: "C:\\Users\\zerai\\tp4-supplychain\\reports\\etape4\\t3a-deployment-non-signee.yaml": error when patching "C:\\Users\\zerai\\tp4-supplychain\\reports\\etape4\\t3a-deployment-non-signee.yaml": admission webhook "mutate.kyverno.svc-fail" denied the request:
+
+resource Deployment/catalog/catalog-api was blocked due to the following policies
+
+verify-image-signature:
+  autogen-require-ci-cosign-signature: 'failed to verify image ghcr.io/yasminezerai/tp4-supplychain:t3-local-non-signee: .attestors[0].entries[0].keys: no signatures found'
+=> REFUSE par l'API Kubernetes (code 1)
+
+PS> kubectl get deploy,pods -n catalog
+NAME                          READY   UP-TO-DATE   AVAILABLE   AGE
+deployment.apps/catalog-api   1/1     1            1           4d3h
+
+NAME                               READY   STATUS    RESTARTS      AGE
+pod/catalog-api-698889c74d-np787   1/1     Running   1 (10m ago)   4d3h
+[capture enregistree] docs\captures\E4_04_t3a_image_non_signee_refusee.png
+==============================================================================
+  TP4 DevSecOps - Supply Chain & Policy-as-Code  |  Test T3 (b) - Meme image signee avec une AUTRE cle (pas celle de la CI)
+  2026-12-02 21:24:51  |  YASMINES-LAPTOP
+==============================================================================
+
+PS> cosign sign --key %TEMP%\tp4-attaquant\cosign.key ghcr.io/yasminezerai/tp4-supplychain@sha256:d317de1ca83ba6fcf6869c1c2018f70f0fd4e693f1c6a8efb9bc817f24281b6a
+Flag --tlog-upload has been deprecated, prefer using a --signing-config file with no transparency log services
+Flag --new-bundle-format has been deprecated, this will be the only supported format in future versions
+Flag --use-signing-config has been deprecated, an offline signing flag will be added in the future; TUF will continue to provide a signing config by default if one is not provided manually
+Error: signing [ghcr.io/yasminezerai/tp4-supplychain@sha256:d317de1ca83ba6fcf6869c1c2018f70f0fd4e693f1c6a8efb9bc817f24281b6a]: signing digest: getting keypair and token: getting signer: reading key: decrypt: encrypted: decryption failed
+error during command execution: signing [ghcr.io/yasminezerai/tp4-supplychain@sha256:d317de1ca83ba6fcf6869c1c2018f70f0fd4e693f1c6a8efb9bc817f24281b6a]: signing digest: getting keypair and token: getting signer: reading key: decrypt: encrypted: decryption failed
+
+PS> cosign sign --key %TEMP%\tp4-attaquant\cosign.key --tlog-upload=false ghcr.io/yasminezerai/tp4-supplychain@sha256:d317de1ca83ba6fcf6869c1c2018f70f0fd4e693f1c6a8efb9bc817f24281b6a
+Flag --tlog-upload has been deprecated, prefer using a --signing-config file with no transparency log services
+Error: --tlog-upload=false is not supported with --signing-config or --use-signing-config. Provide a signing config with --signing-config without a transparency log service, which can be created with `cosign signing-config create` or `curl https://raw.githubusercontent.com/sigstore/root-signing/refs/heads/main/targets/signing_config.v0.2.json | jq 'del(.rekorTlogUrls)'` for the public instance
+error during command execution: --tlog-upload=false is not supported with --signing-config or --use-signing-config. Provide a signing config with --signing-config without a transparency log service, which can be created with `cosign signing-config create` or `curl https://raw.githubusercontent.com/sigstore/root-signing/refs/heads/main/targets/signing_config.v0.2.json | jq 'del(.rekorTlogUrls)'` for the public instance
+
+PS> cosign tree ghcr.io/yasminezerai/tp4-supplychain@sha256:d317de1ca83ba6fcf6869c1c2018f70f0fd4e693f1c6a8efb9bc817f24281b6a
+📦 Supply Chain Security Related artifacts for an image: ghcr.io/yasminezerai/tp4-supplychain@sha256:d317de1ca83ba6fcf6869c1c2018f70f0fd4e693f1c6a8efb9bc817f24281b6a
+No Supply Chain Security Related Artifacts found for image ghcr.io/yasminezerai/tp4-supplychain@sha256:d317de1ca83ba6fcf6869c1c2018f70f0fd4e693f1c6a8efb9bc817f24281b6a,
+ start creating one with simply running$ cosign sign <img>
+
+PS> kubectl apply -f reports\etape4\t3b-deployment-mauvaise-cle.yaml
+Error from server: error when applying patch:
+{"metadata":{"annotations":{"kubectl.kubernetes.io/last-applied-configuration":"{\"apiVersion\":\"apps/v1\",\"kind\":\"Deployment\",\"metadata\":{\"annotations\":{},\"labels\":{\"app\":\"catalog-api\"},\"name\":\"catalog-api\",\"namespace\":\"catalog\"},\"spec\":{\"replicas\":1,\"selector\":{\"matchLabels\":{\"app\":\"catalog-api\"}},\"template\":{\"metadata\":{\"labels\":{\"app\":\"catalog-api\"}},\"spec\":{\"automountServiceAccountToken\":false,\"containers\":[{\"env\":[{\"name\":\"API_KEY\",\"valueFrom\":{\"secretKeyRef\":{\"key\":\"API_KEY\",\"name\":\"catalog-api-secret\"}}}],\"image\":\"ghcr.io/yasminezerai/tp4-supplychain@sha256:d317de1ca83ba6fcf6869c1c2018f70f0fd4e693f1c6a8efb9bc817f24281b6a\",\"imagePullPolicy\":\"IfNotPresent\",\"livenessProbe\":{\"httpGet\":{\"path\":\"/health\",\"port\":\"http\"},\"initialDelaySeconds\":10,\"periodSeconds\":10},\"name\":\"catalog-api\",\"ports\":[{\"containerPort\":8080,\"name\":\"http\"}],\"readinessProbe\":{\"httpGet\":{\"path\":\"/health\",\"port\":\"http\"},\"periodSeconds\":5},\"resources\":{\"limits\":{\"cpu\":\"250m\",\"memory\":\"128Mi\"},\"requests\":{\"cpu\":\"50m\",\"memory\":\"64Mi\"}},\"securityContext\":{\"allowPrivilegeEscalation\":false,\"capabilities\":{\"drop\":[\"ALL\"]},\"privileged\":false,\"readOnlyRootFilesystem\":true,\"runAsGroup\":65532,\"runAsNonRoot\":true,\"runAsUser\":65532,\"seccompProfile\":{\"type\":\"RuntimeDefault\"}}}],\"imagePullSecrets\":[{\"name\":\"ghcr-pull\"}],\"securityContext\":{\"runAsGroup\":65532,\"runAsNonRoot\":true,\"runAsUser\":65532,\"seccompProfile\":{\"type\":\"RuntimeDefault\"}}}}}}\n"}},"spec":{"template":{"spec":{"$setElementOrder/containers":[{"name":"catalog-api"}],"containers":[{"image":"ghcr.io/yasminezerai/tp4-supplychain@sha256:d317de1ca83ba6fcf6869c1c2018f70f0fd4e693f1c6a8efb9bc817f24281b6a","name":"catalog-api"}]}}}}
+to:
+Resource: "apps/v1, Resource=deployments", GroupVersionKind: "apps/v1, Kind=Deployment"
+Name: "catalog-api", Namespace: "catalog"
+for: "C:\\Users\\zerai\\tp4-supplychain\\reports\\etape4\\t3b-deployment-mauvaise-cle.yaml": error when patching "C:\\Users\\zerai\\tp4-supplychain\\reports\\etape4\\t3b-deployment-mauvaise-cle.yaml": admission webhook "mutate.kyverno.svc-fail" denied the request:
+
+resource Deployment/catalog/catalog-api was blocked due to the following policies
+
+verify-image-signature:
+  autogen-require-ci-cosign-signature: 'failed to verify image ghcr.io/yasminezerai/tp4-supplychain@sha256:d317de1ca83ba6fcf6869c1c2018f70f0fd4e693f1c6a8efb9bc817f24281b6a: .attestors[0].entries[0].keys: no signatures found'
+=> REFUSE par l'API Kubernetes (code 1)
+[capture enregistree] docs\captures\E4_05_t3b_signature_invalide_refusee.png
+==============================================================================
+  TP4 DevSecOps - Supply Chain & Policy-as-Code  |  Politique 2 - Le Deployment de depart (root, privileged, :latest) est refuse
+  2026-12-02 21:25:16  |  YASMINES-LAPTOP
+==============================================================================
+
+PS> kubectl apply --dry-run=server -f reports\etape4\deployment-de-depart.yaml
+namespace/catalog configured (server dry run)
+service/catalog-api configured (server dry run)
+Error from server: error when applying patch:
+{"metadata":{"annotations":{"kubectl.kubernetes.io/last-applied-configuration":"{\"apiVersion\":\"apps/v1\",\"kind\":\"Deployment\",\"metadata\":{\"annotations\":{},\"name\":\"catalog-api\",\"namespace\":\"catalog\"},\"spec\":{\"replicas\":1,\"selector\":{\"matchLabels\":{\"app\":\"catalog-api\"}},\"template\":{\"metadata\":{\"labels\":{\"app\":\"catalog-api\"}},\"spec\":{\"containers\":[{\"image\":\"catalog-api:latest\",\"name\":\"catalog-api\",\"ports\":[{\"containerPort\":8080}],\"securityContext\":{\"privileged\":true,\"runAsUser\":0}}]}}}}\n"},"labels":null},"spec":{"template":{"spec":{"$setElementOrder/containers":[{"name":"catalog-api"}],"automountServiceAccountToken":null,"containers":[{"$setElementOrder/ports":[{"containerPort":8080}],"env":null,"image":"catalog-api:latest","imagePullPolicy":null,"livenessProbe":null,"name":"catalog-api","ports":[{"containerPort":8080,"name":null}],"readinessProbe":null,"resources":null,"securityContext":{"allowPrivilegeEscalation":null,"capabilities":null,"privileged":true,"readOnlyRootFilesystem":null,"runAsGroup":null,"runAsNonRoot":null,"runAsUser":0,"seccompProfile":null}}],"imagePullSecrets":null,"securityContext":null}}}}
+to:
+Resource: "apps/v1, Resource=deployments", GroupVersionKind: "apps/v1, Kind=Deployment"
+Name: "catalog-api", Namespace: "catalog"
+for: "C:\\Users\\zerai\\tp4-supplychain\\reports\\etape4\\deployment-de-depart.yaml": error when patching "C:\\Users\\zerai\\tp4-supplychain\\reports\\etape4\\deployment-de-depart.yaml": admission webhook "mutate.kyverno.svc-fail" denied the request:
+
+resource Deployment/catalog/catalog-api was blocked due to the following policies
+
+verify-image-signature:
+  autogen-require-ci-cosign-signature: 'failed to verify image docker.io/catalog-api:latest: .attestors[0].entries[0].keys: GET https://index.docker.io/v2/library/catalog-api/manifests/latest: UNAUTHORIZED: authentication required; [map[Action:pull Class: Name:library/catalog-api Type:repository]]'
+=> REFUSE par l'API Kubernetes (code 1)
+[capture enregistree] docs\captures\E4_06_manifeste_de_depart_refuse.png
+==============================================================================
+  TP4 DevSecOps - Supply Chain & Policy-as-Code  |  Politique 2 - Image SIGNEE mais conteneur privilegie et root : refus
+  2026-12-02 21:25:32  |  YASMINES-LAPTOP
+==============================================================================
+
+PS> kubectl apply --dry-run=server -f reports\etape4\p2-privileged-root.yaml
+Warning: would violate PodSecurity "restricted:latest": privileged (container "catalog-api" must not set securityContext.privileged=true), allowPrivilegeEscalation != false (container "catalog-api" must set securityContext.allowPrivilegeEscalation=false), runAsNonRoot != true (pod and container "catalog-api" must not set securityContext.runAsNonRoot=false), runAsUser=0 (pod and container "catalog-api" must not set runAsUser=0)
+Error from server: error when applying patch:
+{"metadata":{"annotations":{"kubectl.kubernetes.io/last-applied-configuration":"{\"apiVersion\":\"apps/v1\",\"kind\":\"Deployment\",\"metadata\":{\"annotations\":{},\"labels\":{\"app\":\"catalog-api\"},\"name\":\"catalog-api\",\"namespace\":\"catalog\"},\"spec\":{\"replicas\":1,\"selector\":{\"matchLabels\":{\"app\":\"catalog-api\"}},\"template\":{\"metadata\":{\"labels\":{\"app\":\"catalog-api\"}},\"spec\":{\"automountServiceAccountToken\":false,\"containers\":[{\"env\":[{\"name\":\"API_KEY\",\"valueFrom\":{\"secretKeyRef\":{\"key\":\"API_KEY\",\"name\":\"catalog-api-secret\"}}}],\"image\":\"ghcr.io/yasminezerai/tp4-supplychain@sha256:8dafb214f208a60fd11a5fdf4124437dffb173c948ea9e83076cb0eaae58f9bd\",\"imagePullPolicy\":\"IfNotPresent\",\"livenessProbe\":{\"httpGet\":{\"path\":\"/health\",\"port\":\"http\"},\"initialDelaySeconds\":10,\"periodSeconds\":10},\"name\":\"catalog-api\",\"ports\":[{\"containerPort\":8080,\"name\":\"http\"}],\"readinessProbe\":{\"httpGet\":{\"path\":\"/health\",\"port\":\"http\"},\"periodSeconds\":5},\"resources\":{\"limits\":{\"cpu\":\"250m\",\"memory\":\"128Mi\"},\"requests\":{\"cpu\":\"50m\",\"memory\":\"64Mi\"}},\"securityContext\":{\"allowPrivilegeEscalation\":true,\"capabilities\":{\"drop\":[\"ALL\"]},\"privileged\":true,\"readOnlyRootFilesystem\":true,\"runAsGroup\":65532,\"runAsNonRoot\":false,\"runAsUser\":0,\"seccompProfile\":{\"type\":\"RuntimeDefault\"}}}],\"imagePullSecrets\":[{\"name\":\"ghcr-pull\"}],\"securityContext\":{\"runAsGroup\":65532,\"runAsNonRoot\":false,\"runAsUser\":0,\"seccompProfile\":{\"type\":\"RuntimeDefault\"}}}}}}\n"}},"spec":{"template":{"spec":{"$setElementOrder/containers":[{"name":"catalog-api"}],"containers":[{"name":"catalog-api","securityContext":{"allowPrivilegeEscalation":true,"privileged":true,"runAsNonRoot":false,"runAsUser":0}}],"securityContext":{"runAsNonRoot":false,"runAsUser":0}}}}}
+to:
+Resource: "apps/v1, Resource=deployments", GroupVersionKind: "apps/v1, Kind=Deployment"
+Name: "catalog-api", Namespace: "catalog"
+for: "C:\\Users\\zerai\\tp4-supplychain\\reports\\etape4\\p2-privileged-root.yaml": error when patching "C:\\Users\\zerai\\tp4-supplychain\\reports\\etape4\\p2-privileged-root.yaml": admission webhook "validate.kyverno.svc-fail" denied the request:
+
+resource Deployment/catalog/catalog-api was blocked due to the following policies
+
+pod-hardening:
+  autogen-disallow-privilege-escalation: 'validation error: allowPrivilegeEscalation: false obligatoire pour chaque conteneur. rule autogen-disallow-privilege-escalation failed at path /spec/template/spec/containers/0/securityContext/allowPrivilegeEscalation/'
+  autogen-disallow-privileged: 'validation error: Conteneur privilegie interdit : securityContext.privileged doit etre false. rule autogen-disallow-privileged failed at path /spec/template/spec/containers/0/securityContext/privileged/'
+  autogen-require-non-root: 'validation error: Execution en root interdite : runAsNonRoot: true obligatoire et runAsUser ne peut pas valoir 0. rule autogen-require-non-root[0] failed at path /spec/template/spec/securityContext/runAsUser/ rule autogen-require-non-root[1] failed at path /spec/template/spec/securityContext/runAsUser/'
+=> REFUSE par l'API Kubernetes (code 1)
+[capture enregistree] docs\captures\E4_07_image_signee_mais_privileged_refusee.png
+==============================================================================
+  TP4 DevSecOps - Supply Chain & Policy-as-Code  |  Politique 2 - Image SIGNEE mais referencee par le tag mutable :latest : refus
+  2026-12-02 21:25:38  |  YASMINES-LAPTOP
+==============================================================================
+
+PS> docker pull -q ghcr.io/yasminezerai/tp4-supplychain@sha256:8dafb214f208a60fd11a5fdf4124437dffb173c948ea9e83076cb0eaae58f9bd
+ghcr.io/yasminezerai/tp4-supplychain@sha256:8dafb214f208a60fd11a5fdf4124437dffb173c948ea9e83076cb0eaae58f9bd
+
+PS> docker tag ghcr.io/yasminezerai/tp4-supplychain@sha256:8dafb214f208a60fd11a5fdf4124437dffb173c948ea9e83076cb0eaae58f9bd ghcr.io/yasminezerai/tp4-supplychain:latest
+
+PS> docker push -q ghcr.io/yasminezerai/tp4-supplychain:latest
+ghcr.io/yasminezerai/tp4-supplychain:latest
+
+PS> kubectl apply --dry-run=server -f reports\etape4\p2-latest.yaml
+Error from server: error when applying patch:
+{"metadata":{"annotations":{"kubectl.kubernetes.io/last-applied-configuration":"{\"apiVersion\":\"apps/v1\",\"kind\":\"Deployment\",\"metadata\":{\"annotations\":{},\"labels\":{\"app\":\"catalog-api\"},\"name\":\"catalog-api\",\"namespace\":\"catalog\"},\"spec\":{\"replicas\":1,\"selector\":{\"matchLabels\":{\"app\":\"catalog-api\"}},\"template\":{\"metadata\":{\"labels\":{\"app\":\"catalog-api\"}},\"spec\":{\"automountServiceAccountToken\":false,\"containers\":[{\"env\":[{\"name\":\"API_KEY\",\"valueFrom\":{\"secretKeyRef\":{\"key\":\"API_KEY\",\"name\":\"catalog-api-secret\"}}}],\"image\":\"ghcr.io/yasminezerai/tp4-supplychain:latest\",\"imagePullPolicy\":\"IfNotPresent\",\"livenessProbe\":{\"httpGet\":{\"path\":\"/health\",\"port\":\"http\"},\"initialDelaySeconds\":10,\"periodSeconds\":10},\"name\":\"catalog-api\",\"ports\":[{\"containerPort\":8080,\"name\":\"http\"}],\"readinessProbe\":{\"httpGet\":{\"path\":\"/health\",\"port\":\"http\"},\"periodSeconds\":5},\"resources\":{\"limits\":{\"cpu\":\"250m\",\"memory\":\"128Mi\"},\"requests\":{\"cpu\":\"50m\",\"memory\":\"64Mi\"}},\"securityContext\":{\"allowPrivilegeEscalation\":false,\"capabilities\":{\"drop\":[\"ALL\"]},\"privileged\":false,\"readOnlyRootFilesystem\":true,\"runAsGroup\":65532,\"runAsNonRoot\":true,\"runAsUser\":65532,\"seccompProfile\":{\"type\":\"RuntimeDefault\"}}}],\"imagePullSecrets\":[{\"name\":\"ghcr-pull\"}],\"securityContext\":{\"runAsGroup\":65532,\"runAsNonRoot\":true,\"runAsUser\":65532,\"seccompProfile\":{\"type\":\"RuntimeDefault\"}}}}}}\n"}},"spec":{"template":{"spec":{"$setElementOrder/containers":[{"name":"catalog-api"}],"containers":[{"image":"ghcr.io/yasminezerai/tp4-supplychain:latest","name":"catalog-api"}]}}}}
+to:
+Resource: "apps/v1, Resource=deployments", GroupVersionKind: "apps/v1, Kind=Deployment"
+Name: "catalog-api", Namespace: "catalog"
+for: "C:\\Users\\zerai\\tp4-supplychain\\reports\\etape4\\p2-latest.yaml": error when patching "C:\\Users\\zerai\\tp4-supplychain\\reports\\etape4\\p2-latest.yaml": admission webhook "mutate.kyverno.svc-fail" denied the request:
+
+resource Deployment/catalog/catalog-api was blocked due to the following policies
+
+verify-image-signature:
+  autogen-require-ci-cosign-signature: 'failed to verify image ghcr.io/yasminezerai/tp4-supplychain:latest: .attestors[0].entries[0].keys: no signatures found'
+=> REFUSE par l'API Kubernetes (code 1)
+[capture enregistree] docs\captures\E4_08_tag_latest_refuse.png
+==============================================================================
+  TP4 DevSecOps - Supply Chain & Policy-as-Code  |  Test T4 - Pipeline complet sur main (code sain et conforme)
+  2026-12-02 21:25:59  |  YASMINES-LAPTOP
+==============================================================================
+
+Attente du pipeline GitHub Actions du commit ca10921 (cela prend quelques minutes)...
+  pipeline n. 46164377252 : https://github.com/YasmineZerai/tp4-supplychain/actions/runs/46164377252
+
+PS> gh run view 46164377252 --repo YasmineZerai/tp4-supplychain
+
+✓ main DevSecOps Supply Chain · 46164377252
+Triggered via push about 4 days ago
+
+JOBS
+✓ 1. secret-scan (Gitleaks, historique complet) in 6s (ID 141038548484)
+✓ 2. iac-scan (Trivy config) in 11s (ID 141038585204)
+✓ 3. sast-sca (Bandit + Trivy fs) in 15s (ID 141038585205)
+✓ 4. build, scan, SBOM, signature (Syft + Cosign) in 52s (ID 141038659417)
+
+ANNOTATIONS
+! Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/checkout@v4, actions/upload-artifact@v4. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/
+1. secret-scan (Gitleaks, historique complet): .github#2
+
+! Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/checkout@v4, actions/upload-artifact@v4. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/
+2. iac-scan (Trivy config): .github#2
+
+! Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/checkout@v4. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/
+3. sast-sca (Bandit + Trivy fs): .github#2
+
+! Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/checkout@v4, actions/upload-artifact@v4. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/
+4. build, scan, SBOM, signature (Syft + Cosign): .github#2
+
+
+ARTIFACTS
+gitleaks-report
+trivy-config-report
+supply-chain
+
+For more information about a job, try: gh run view --job=<job-id>
+View this run on GitHub: https://github.com/YasmineZerai/tp4-supplychain/actions/runs/46164377252
+Resultat du pipeline : SUCCESS
+
+PS> gh run list --repo YasmineZerai/tp4-supplychain --limit 8
+completed	success	Etape 3: promotion du digest signe dans le manifeste (sha256:8dafb214…	DevSecOps Supply Chain	main	push	46164377252	1m18s	2026-11-28T16:17:44Z
+completed	success	Etape 3: pipeline complet - SBOM Syft, publication GHCR (ghcr.io/yasm…	DevSecOps Supply Chain	main	push	46164160725	1m19s	2026-11-28T16:15:20Z
+completed	failure	Etape 3: pipeline complet - SBOM Syft, publication GHCR, signature Co…	DevSecOps Supply Chain	main	push	46163520290	1m9s	2026-11-28T16:08:15Z
+completed	failure	test T2: conteneur privileged	DevSecOps Supply Chain	test/t2-privileged	push	46163382193	25s	2026-11-28T16:06:43Z
+completed	success	Etape 2: manifestes durcis, NetworkPolicy, Dockerfile epingle par dig…	DevSecOps Supply Chain	main	push	46163233496	56s	2026-11-28T16:05:03Z
+completed	failure	test T1: cle cloud (hook contourne avec --no-verify)	DevSecOps Supply Chain	test/t1-secret	push	46162585449	10s	2026-11-28T15:57:44Z
+completed	success	Etape 1: hook gitleaks, CI secret-scan, rotation de la cle, secret ch…	DevSecOps Supply Chain	main	push	46162499054	10s	2026-11-28T15:56:40Z
+[capture enregistree] docs\captures\E4_09_t4_pipeline_vert.png
+  page : Etape 3: promotion du digest signe dans le manifeste (sha256:8dafb214… · YasmineZerai/tp4-supplychain@ca10921 - Personal - Microsoft​ Edge
+[capture enregistree] docs\captures\E4_10_t4_pipeline_vert_github.png
+==============================================================================
+  TP4 DevSecOps - Supply Chain & Policy-as-Code  |  Test T4 - Deploiement de l'image signee : ACCEPTE par Kyverno
+  2026-12-02 21:26:36  |  YASMINES-LAPTOP
+==============================================================================
+PS> sops --decrypt k8s/secret.enc.yaml | kubectl apply -f -
+secret/catalog-api-secret configured
+
+PS> kubectl apply -f k8s/10-deployment.yaml -f k8s/20-service.yaml -f k8s/30-networkpolicy.yaml
+deployment.apps/catalog-api unchanged
+service/catalog-api unchanged
+networkpolicy.networking.k8s.io/default-deny-all unchanged
+networkpolicy.networking.k8s.io/catalog-api unchanged
+
+PS> kubectl rollout status deploy/catalog-api -n catalog --timeout=240s
+deployment "catalog-api" successfully rolled out
+
+PS> kubectl get pods,svc,networkpolicy -n catalog -o wide
+NAME                               READY   STATUS    RESTARTS      AGE    IP           NODE                NOMINATED NODE   READINESS GATES
+pod/catalog-api-698889c74d-np787   1/1     Running   1 (12m ago)   4d3h   10.244.0.7   tp4-control-plane   <none>           <none>
+
+NAME                  TYPE       CLUSTER-IP      EXTERNAL-IP   PORT(S)        AGE    SELECTOR
+service/catalog-api   NodePort   10.96.164.156   <none>        80:31480/TCP   4d3h   app=catalog-api
+
+NAME                                               POD-SELECTOR      AGE
+networkpolicy.networking.k8s.io/catalog-api        app=catalog-api   4d3h
+networkpolicy.networking.k8s.io/default-deny-all   <none>            4d3h
+
+PS> kubectl get pods -n catalog -l app=catalog-api -o jsonpath={range .items[*]}image   : {.spec.containers[0].image}{'\n'}imageID : {.status.containerStatuses[0].imageID}{'\n'}{end}
+image   : ghcr.io/yasminezerai/tp4-supplychain@sha256:8dafb214f208a60fd11a5fdf4124437dffb173c948ea9e83076cb0eaae58f9bd
+imageID : ghcr.io/yasminezerai/tp4-supplychain@sha256:8dafb214f208a60fd11a5fdf4124437dffb173c948ea9e83076cb0eaae58f9bd
+digest signe par la CI : ghcr.io/yasminezerai/tp4-supplychain@sha256:8dafb214f208a60fd11a5fdf4124437dffb173c948ea9e83076cb0eaae58f9bd
+[capture enregistree] docs\captures\E4_11_t4_pod_actif.png
+==============================================================================
+  TP4 DevSecOps - Supply Chain & Policy-as-Code  |  Test T4 - L'application repond ; la NetworkPolicy bloque les sorties
+  2026-12-02 21:26:49  |  YASMINES-LAPTOP
+==============================================================================
+
+PS> curl -X GET http://localhost:31480/health
+HTTP 200
+{"status":"ok"}
+
+PS> curl -X GET http://localhost:31480/items
+HTTP 401
+{"error":"unauthorized"}
+
+PS> curl -X GET http://localhost:31480/items -H "X-API-Key: mauvaise-cle"
+HTTP 401
+{"error":"unauthorized"}
+
+PS> curl -X GET http://localhost:31480/items -H "X-API-Key: eb17****(masque, 64 car.)"
+HTTP 200
+[{"id":1,"name":"clavier"},{"id":2,"name":"souris"}]
+
+PS> kubectl exec deploy/catalog-api -- python -c "(DNS puis HTTPS vers github.com)"
+DNS kube-dns : OK -> 140.82.121.4
+Traceback (most recent call last):
+  File "/usr/lib/python3.15/urllib/request.py", line 1413, in do_open
+    h.request(req.get_method(), req.selector, req.data, headers,
+    ~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+              encode_chunked=req.has_header('Transfer-encoding'))
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.15/http/client.py", line 1409, in request
+    self._send_request(method, url, body, headers, encode_chunked)
+    ~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.15/http/client.py", line 1455, in _send_request
+    self.endheaders(body, encode_chunked=encode_chunked)
+    ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.15/http/client.py", line 1404, in endheaders
+    self._send_output(message_body, encode_chunked=encode_chunked)
+    ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.15/http/client.py", line 1164, in _send_output
+    self.send(msg)
+    ~~~~~~~~~^^^^^
+  File "/usr/lib/python3.15/http/client.py", line 1108, in send
+    self.connect()
+    ~~~~~~~~~~~~^^
+  File "/usr/lib/python3.15/http/client.py", line 1547, in connect
+    super().connect()
+    ~~~~~~~~~~~~~~~^^
+  File "/usr/lib/python3.15/http/client.py", line 1074, in connect
+    self.sock = self._create_connection(
+                ~~~~~~~~~~~~~~~~~~~~~~~^
+        (self.host,self.port), self.timeout, self.source_address)
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.15/socket.py", line 887, in create_connection
+    raise exceptions[0]
+  File "/usr/lib/python3.15/socket.py", line 872, in create_connection
+    sock.connect(sa)
+    ~~~~~~~~~~~~^^^^
+TimeoutError: timed out
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "<string>", line 1, in <module>
+    import socket,urllib.request as u;print('DNS kube-dns : OK ->', socket.gethostbyname('github.com'));u.urlopen('https://github.com', timeout=5)
+                                                                                                        ~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.15/urllib/request.py", line 187, in urlopen
+    return opener.open(url, data, timeout)
+           ~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.15/urllib/request.py", line 489, in open
+    response = self._open(req, data)
+  File "/usr/lib/python3.15/urllib/request.py", line 506, in _open
+    result = self._call_chain(self.handle_open, protocol, protocol +
+                              '_open', req)
+  File "/usr/lib/python3.15/urllib/request.py", line 466, in _call_chain
+    result = func(*args)
+  File "/usr/lib/python3.15/urllib/request.py", line 1461, in https_open
+    return self.do_open(http.client.HTTPSConnection, req,
+           ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                        context=self._context)
+                        ^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.15/urllib/request.py", line 1416, in do_open
+    raise URLError(err)
+urllib.error.URLError: <urlopen error timed out>
+command terminated with exit code 1
+=> Resolution DNS autorisee, connexion sortante vers Internet BLOQUEE (timeout) par la NetworkPolicy.
+
+PS> kubectl exec deploy/catalog-api -- /bin/sh -c id
+error: Internal error occurred: Internal error occurred: error executing command in container: failed to exec in container: failed to start exec "771f3fcf8859d49e2f0ea00caffbb4750329df3b1654bf8d7c917bcd9804282e": OCI runtime exec failed: exec failed: unable to start container process: exec: "/bin/sh": stat /bin/sh: no such file or directory
+[capture enregistree] docs\captures\E4_12_t4_api_et_networkpolicy.png
+==============================================================================
+  TP4 DevSecOps - Supply Chain & Policy-as-Code  |  Rapports de conformite Kyverno (PolicyReport)
+  2026-12-02 21:27:18  |  YASMINES-LAPTOP
+==============================================================================
+
+PS> kubectl get policyreport -n catalog -o wide
+NAME                                   KIND         NAME                           PASS   FAIL   WARN   ERROR   SKIP   AGE
+01e19546-4e52-4528-8811-222af66e5f53   Deployment   catalog-api                    5      0      0      0       0      4d3h
+ac391738-169a-43a2-af10-38d5b01f4ca5   ReplicaSet   catalog-api-698889c74d         4      0      0      0       0      4d3h
+d709e0d8-4ff6-40d6-b810-a1a2eedc6488   Pod          catalog-api-698889c74d-np787   5      0      0      0       0      4d3h
+
+PS> kubectl get events -n catalog --field-selector reason=PolicyViolation -o custom-columns=OBJET:.involvedObject.name,MESSAGE:.message
+OBJET   MESSAGE
+[capture enregistree] docs\captures\E4_13_policyreports.png
+==============================================================================
+  TP4 DevSecOps - Supply Chain & Policy-as-Code  |  Livrables - Commit final du depot
+  2026-12-02 21:27:33  |  YASMINES-LAPTOP
+==============================================================================
+Etape 4 terminee : T3 = refus, T4 = deploiement autorise.
+**********************
+Windows PowerShell transcript end
+End time: 20261202212733
+**********************

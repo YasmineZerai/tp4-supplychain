@@ -1,0 +1,17 @@
+# Configuration Gitleaks du depot : regles par defaut + exclusion des rapports GENERES
+# par les outils (SBOM CycloneDX, rapports Trivy). Ces fichiers ne contiennent pas de code
+# et leurs empreintes (sha256, identifiants de paquets) provoquent des faux positifs.
+title = "TP4 - Gitleaks"
+
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Rapports JSON generes par Syft et Trivy"
+paths = ['''^reports/.*\.json$''']
+
+[[allowlists]]
+description = "Faux positifs des journaux d'execution : cle PUBLIQUE Age et valeur de test volontairement fausse"
+condition = "AND"
+paths = ['''^docs/logs/.*\.log$''']
+regexes = ['''age1[0-9a-z]{20,}''', '''mauvaise-cle''']

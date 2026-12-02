@@ -1,0 +1,599 @@
+﻿**********************
+Windows PowerShell transcript start
+Start time: 20261128165828
+Username: YASMINES-LAPTOP\zerai
+RunAs User: YASMINES-LAPTOP\zerai
+Configuration Name: 
+Machine: YASMINES-LAPTOP (Microsoft Windows NT 10.0.26200.0)
+Host Application: C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe -NoProfile -ExecutionPolicy Bypass -File C:\Users\zerai\tp4-supplychain\scripts\etape-2-iac.ps1
+Process ID: 31608
+PSVersion: 5.1.26100.9818
+PSEdition: Desktop
+PSCompatibleVersions: 1.0, 2.0, 3.0, 4.0, 5.0, 5.1.26100.9818
+BuildVersion: 10.0.26100.9818
+CLRVersion: 4.0.30319.42000
+WSManStackVersion: 3.0
+PSRemotingProtocolVersion: 2.3
+SerializationVersion: 1.1.0.1
+**********************
+==============================================================================
+  TP4 DevSecOps - Supply Chain & Policy-as-Code  |  Etape 2 - Manifeste Kubernetes de depart (version commitee)
+  2026-11-28 16:58:28  |  YASMINES-LAPTOP
+==============================================================================
+
+PS> git show HEAD:k8s/deployment.yaml  (Deployment)
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: catalog-api
+  namespace: catalog
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: catalog-api
+  template:
+    metadata:
+      labels:
+        app: catalog-api
+    spec:
+      containers:
+        - name: catalog-api
+          image: catalog-api:latest
+          ports:
+            - containerPort: 8080
+          securityContext:
+            privileged: true
+[capture enregistree] docs\captures\E2_01_manifeste_de_depart.png
+==============================================================================
+  TP4 DevSecOps - Supply Chain & Policy-as-Code  |  Etape 2 - trivy config sur le manifeste de depart (HIGH et CRITICAL)
+  2026-11-28 16:58:30  |  YASMINES-LAPTOP
+==============================================================================
+
+PS> trivy config --severity HIGH,CRITICAL reports/avant/k8s
+207.25 KiB / 234.57 KiB [---------------------------------------------------->______] 88.35% ? p/s ?234.57 KiB / 234.57 KiB [--------------------------------------------------------->] 100.00% ? p/s ?234.57 KiB / 234.57 KiB [--------------------------------------------------------->] 100.00% ? p/s ?234.57 KiB / 234.57 KiB [-------------------------------------------->] 100.00% 45.75 KiB p/s ETA 0s234.57 KiB / 234.57 KiB [-------------------------------------------->] 100.00% 45.75 KiB p/s ETA 0s234.57 KiB / 234.57 KiB [-------------------------------------------->] 100.00% 45.75 KiB p/s ETA 0s234.57 KiB / 234.57 KiB [----------------------------------------------] 100.00% 208.37 KiB p/s 1.3s2026-11-28T16:58:34+01:00	INFO	Detected config files	num=1
+
+Report Summary
+
+┌─────────────────┬────────────┬───────────────────┐
+│     Target      │    Type    │ Misconfigurations │
+├─────────────────┼────────────┼───────────────────┤
+│ deployment.yaml │ kubernetes │         3         │
+└─────────────────┴────────────┴───────────────────┘
+Legend:
+- '-': Not scanned
+- '0': Clean (no security findings detected)
+
+
+deployment.yaml (kubernetes)
+============================
+Tests: 26 (SUCCESSES: 23, FAILURES: 3)
+Failures: 3 (HIGH: 3, CRITICAL: 0)
+
+KSV-0014 (HIGH): Container 'catalog-api' of Deployment 'catalog-api' should set 'securityContext.readOnlyRootFilesystem' to true
+════════════════════════════════════════
+An immutable root file system prevents applications from writing to their local disk. This can limit intrusions, as attackers will not be able to tamper with the file system or write foreign executables to disk.
+
+See https://avd.aquasec.com/misconfig/ksv-0014
+────────────────────────────────────────
+ deployment.yaml:22-28
+────────────────────────────────────────
+  22 ┌         - name: catalog-api
+  23 │           image: catalog-api:latest
+  24 │           ports:
+  25 │             - containerPort: 8080
+  26 │           securityContext:
+  27 │             privileged: true
+  28 └             runAsUser: 0
+────────────────────────────────────────
+
+
+KSV-0017 (HIGH): Container 'catalog-api' of Deployment 'catalog-api' should set 'securityContext.privileged' to false
+════════════════════════════════════════
+Privileged containers share namespaces with the host system and do not offer any security. They should be used exclusively for system containers that require high privileges.
+
+See https://avd.aquasec.com/misconfig/ksv-0017
+────────────────────────────────────────
+ deployment.yaml:22-28
+────────────────────────────────────────
+  22 ┌         - name: catalog-api
+  23 │           image: catalog-api:latest
+  24 │           ports:
+  25 │             - containerPort: 8080
+  26 │           securityContext:
+  27 │             privileged: true
+  28 └             runAsUser: 0
+────────────────────────────────────────
+
+
+KSV-0118 (HIGH): deployment catalog-api in catalog namespace is using the default security context, which allows root privileges
+════════════════════════════════════════
+Security context controls the allocation of security parameters for the pod/container/volume, ensuring the appropriate level of protection. Relying on default security context may expose vulnerabilities to potential attacks that rely on privileged access.
+
+See https://avd.aquasec.com/misconfig/ksv-0118
+────────────────────────────────────────
+ deployment.yaml:20-28
+────────────────────────────────────────
+  20 ┌     spec:
+  21 │       containers:
+  22 │         - name: catalog-api
+  23 │           image: catalog-api:latest
+  24 │           ports:
+  25 │             - containerPort: 8080
+  26 │           securityContext:
+  27 │             privileged: true
+  28 └             runAsUser: 0
+────────────────────────────────────────
+
+
+[capture enregistree] docs\captures\E2_02_trivy_config_manifeste_avant.png
+==============================================================================
+  TP4 DevSecOps - Supply Chain & Policy-as-Code  |  Etape 2 - trivy config : bilan complet avant durcissement
+  2026-11-28 16:58:36  |  YASMINES-LAPTOP
+==============================================================================
+
+Fichier             Gravite ID       Probleme                                                 
+-------             ------- --       --------                                                 
+app/Dockerfile      HIGH    DS-0002  Image user should not be 'root'                          
+k8s/deployment.yaml HIGH    KSV-0014 Root file system is not read-only                        
+k8s/deployment.yaml HIGH    KSV-0118 Default security context configured                      
+k8s/deployment.yaml HIGH    KSV-0017 Privileged                                               
+k8s/deployment.yaml MEDIUM  KSV-0104 Seccomp policies disabled                                
+k8s/deployment.yaml MEDIUM  KSV-0001 Can elevate its own privileges                           
+k8s/deployment.yaml MEDIUM  KSV-0012 Runs as root user                                        
+k8s/deployment.yaml MEDIUM  KSV-0013 Image tag ":latest" used                                 
+app/Dockerfile      LOW     DS-0026  No HEALTHCHECK defined                                   
+k8s/deployment.yaml LOW     KSV-0021 Runs with GID <= 10000                                   
+k8s/deployment.yaml LOW     KSV-0030 Runtime/Default Seccomp profile not set                  
+k8s/deployment.yaml LOW     KSV-0015 CPU requests not specified                               
+k8s/deployment.yaml LOW     KSV-0106 Container capabilities must only include NET_BIND_SERVICE
+k8s/deployment.yaml LOW     KSV-0105 Containers must not set runAsUser to 0                   
+k8s/deployment.yaml LOW     KSV-0016 Memory requests not specified                            
+k8s/deployment.yaml LOW     KSV-0003 Default capabilities: some containers do not drop all    
+k8s/deployment.yaml LOW     KSV-0011 CPU not limited                                          
+k8s/deployment.yaml LOW     KSV-0020 Runs with UID <= 10000                                   
+k8s/deployment.yaml LOW     KSV-0018 Memory not limited                                       
+k8s/deployment.yaml LOW     KSV-0004 Default capabilities: some containers do not drop any
+  HIGH     : 4
+  LOW      : 12
+  MEDIUM   : 4
+[capture enregistree] docs\captures\E2_03_trivy_config_bilan_avant.png
+==============================================================================
+  TP4 DevSecOps - Supply Chain & Policy-as-Code  |  Etape 2 - Dockerfile durci : images de base epinglees par digest
+  2026-11-28 16:58:38  |  YASMINES-LAPTOP
+==============================================================================
+
+PS> docker pull -q chainguard/python:latest-dev
+docker.io/chainguard/python:latest-dev
+  chainguard/python:latest-dev  ->  sha256:a940d25c3807f523fc5b9bd6e9af0b95f04483d60c7434cd365cdb6fece39cd5
+
+PS> docker pull -q chainguard/python:latest
+docker.io/chainguard/python:latest
+  chainguard/python:latest  ->  sha256:f166d50e3c50e03e7648641203735fabb68d9f762e6739a15d4e2bde4ae2f24f
+
+PS> Get-Content app\Dockerfile  (lignes cles)
+FROM chainguard/python:latest-dev@sha256:a940d25c3807f523fc5b9bd6e9af0b95f04483d60c7434cd365cdb6fece39cd5 AS builder
+USER root
+COPY requirements.txt .
+FROM chainguard/python:latest@sha256:f166d50e3c50e03e7648641203735fabb68d9f762e6739a15d4e2bde4ae2f24f
+COPY --from=builder --chown=0:0 /deps /app/deps
+COPY --chown=0:0 app.py /app/app.py
+USER 65532:65532
+HEALTHCHECK --interval=30s --timeout=3s --start-period=10s --retries=3 \
+ENTRYPOINT ["/usr/bin/python", "/app/app.py"]
+
+PS> docker build -t catalog-api:tp4-local app
+#7 [internal] load build context
+#8 [stage-1 1/4] FROM docker.io/chainguard/python:latest@sha256:f166d50e3c50e03e7648641203735fabb68d9f762e6739a15d4e2bde4ae2f24f
+#9 [builder 1/4] FROM docker.io/chainguard/python:latest-dev@sha256:a940d25c3807f523fc5b9bd6e9af0b95f04483d60c7434cd365cdb6fece39cd5
+#10 [stage-1 2/4] WORKDIR /app
+#11 [builder 2/4] WORKDIR /build
+#12 [builder 3/4] COPY requirements.txt .
+#13 [builder 4/4] RUN pip install --no-compile --prefer-binary --target /deps -r requirements.txt  && python -m compileall -q /deps
+#14 [stage-1 3/4] COPY --from=builder --chown=0:0 /deps /app/deps
+#15 [stage-1 4/4] COPY --chown=0:0 app.py /app/app.py
+#16 naming to docker.io/library/catalog-api:tp4-local 0.0s done
+
+PS> docker image ls catalog-api --format table {{.Repository}}:{{.Tag}}\t{{.ID}}\t{{.Size}}
+REPOSITORY:TAG          IMAGE ID       SIZE
+catalog-api:tp4-local   a95101ec59de   76.8MB
+catalog-api:2.0.0       40fc1d9ce0da   136MB
+catalog-api:1.1.0-tp2   0d80a057cf97   189MB
+catalog-api:dev         7b558df1eb08   161MB
+[capture enregistree] docs\captures\E2_04_dockerfile_durci_digest_build.png
+==============================================================================
+  TP4 DevSecOps - Supply Chain & Policy-as-Code  |  Etape 2 - Deployment durci (extrait)
+  2026-11-28 17:02:56  |  YASMINES-LAPTOP
+==============================================================================
+
+PS> Get-Content k8s\10-deployment.yaml  (securite)
+      automountServiceAccountToken: false     # l'API n'appelle pas Kubernetes
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        seccompProfile:
+          type: RuntimeDefault
+          image: ghcr.io/yasminezerai/catalog-api@sha256:0000000000000000000000000000000000000000000000000000000000000000
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 65532
+            runAsGroup: 65532
+            privileged: false
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+            seccompProfile:
+              type: RuntimeDefault
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              cpu: 250m
+              memory: 128Mi
+[capture enregistree] docs\captures\E2_05_deployment_durci.png
+==============================================================================
+  TP4 DevSecOps - Supply Chain & Policy-as-Code  |  Etape 2 - NetworkPolicy : tout interdit par defaut, flux minimaux autorises
+  2026-11-28 17:02:58  |  YASMINES-LAPTOP
+==============================================================================
+
+PS> Get-Content k8s\30-networkpolicy.yaml
+# Cloisonnement reseau du namespace "catalog".
+# 1) Tout est interdit par defaut (entrant ET sortant).
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: default-deny-all
+  namespace: catalog
+spec:
+  podSelector: {}
+  policyTypes: ["Ingress", "Egress"]
+---
+# 2) catalog-api : seul le port HTTP 8080 est ouvert en entree ;
+#    en sortie, uniquement la resolution DNS (kube-dns). Aucun acces Internet.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: catalog-api
+  namespace: catalog
+spec:
+  podSelector:
+    matchLabels:
+      app: catalog-api
+  policyTypes: ["Ingress", "Egress"]
+  ingress:
+    - ports:
+        - protocol: TCP
+          port: 8080
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+          podSelector:
+            matchLabels:
+              k8s-app: kube-dns
+      ports:
+        - protocol: UDP
+          port: 53
+        - protocol: TCP
+          port: 53
+[capture enregistree] docs\captures\E2_06_networkpolicy.png
+==============================================================================
+  TP4 DevSecOps - Supply Chain & Policy-as-Code  |  Etape 2 - trivy config apres durcissement (manifestes + Dockerfile)
+  2026-11-28 17:02:59  |  YASMINES-LAPTOP
+==============================================================================
+
+PS> git rm -q k8s/deployment.yaml
+
+PS> cmd /c dir /b k8s
+00-namespace.yaml
+10-deployment.yaml
+20-service.yaml
+30-networkpolicy.yaml
+secret.enc.yaml
+
+PS> trivy config --severity HIGH,CRITICAL --exit-code 1 k8s
+
+Report Summary
+
+┌───────────────────────┬────────────┬───────────────────┐
+│        Target         │    Type    │ Misconfigurations │
+├───────────────────────┼────────────┼───────────────────┤
+│ 00-namespace.yaml     │ kubernetes │         0         │
+├───────────────────────┼────────────┼───────────────────┤
+│ 10-deployment.yaml    │ kubernetes │         0         │
+├───────────────────────┼────────────┼───────────────────┤
+│ 20-service.yaml       │ kubernetes │         0         │
+├───────────────────────┼────────────┼───────────────────┤
+│ 30-networkpolicy.yaml │ kubernetes │         0         │
+├───────────────────────┼────────────┼───────────────────┤
+│ secret.enc.yaml       │ kubernetes │         0         │
+└───────────────────────┴────────────┴───────────────────┘
+Legend:
+- '-': Not scanned
+- '0': Clean (no security findings detected)
+
+code de sortie trivy (k8s) : 0
+
+PS> trivy config --severity HIGH,CRITICAL --exit-code 1 app
+
+Report Summary
+
+┌────────────┬────────────┬───────────────────┐
+│   Target   │    Type    │ Misconfigurations │
+├────────────┼────────────┼───────────────────┤
+│ Dockerfile │ dockerfile │         0         │
+└────────────┴────────────┴───────────────────┘
+Legend:
+- '-': Not scanned
+- '0': Clean (no security findings detected)
+
+code de sortie trivy (app/Dockerfile) : 0
+
+Avant : 20 non-conformites  |  Apres : 1 (toutes gravites confondues)
+
+Fichier            Gravite ID       Probleme                                       
+-------            ------- --       --------                                       
+10-deployment.yaml MEDIUM  KSV-0125 Restrict container images to trusted registries
+[capture enregistree] docs\captures\E2_07_trivy_config_apres.png
+==============================================================================
+  TP4 DevSecOps - Supply Chain & Policy-as-Code  |  Etape 2 - Controles applicatifs : SCA (Trivy fs) et scan de l'image locale
+  2026-11-28 17:03:05  |  YASMINES-LAPTOP
+==============================================================================
+
+PS> trivy fs --scanners vuln --severity HIGH,CRITICAL app
+191.25 KiB / 138.76 MiB [>___________________________________________________________] 0.13% ? p/s ?463.25 KiB / 138.76 MiB [>___________________________________________________________] 0.33% ? p/s ?735.25 KiB / 138.76 MiB [>___________________________________________________________] 0.52% ? p/s ?847.25 KiB / 138.76 MiB [>_____________________________________________] 0.60% 1.07 MiB p/s ETA 2m9s1.23 MiB / 138.76 MiB [>_______________________________________________] 0.89% 1.07 MiB p/s ETA 2m8s1.48 MiB / 138.76 MiB [>_______________________________________________] 1.07% 1.07 MiB p/s ETA 2m8s1.89 MiB / 138.76 MiB [>_______________________________________________] 1.36% 1.11 MiB p/s ETA 2m2s2.33 MiB / 138.76 MiB [>_______________________________________________] 1.68% 1.11 MiB p/s ETA 2m2s2.70 MiB / 138.76 MiB [>_______________________________________________] 1.95% 1.11 MiB p/s ETA 2m2s3.08 MiB / 138.76 MiB [->_____________________________________________] 2.22% 1.17 MiB p/s ETA 1m56s3.45 MiB / 138.76 MiB [->_____________________________________________] 2.49% 1.17 MiB p/s ETA 1m55s3.83 MiB / 138.76 MiB [->_____________________________________________] 2.76% 1.17 MiB p/s ETA 1m55s4.17 MiB / 138.76 MiB [->_____________________________________________] 3.01% 1.21 MiB p/s ETA 1m51s4.55 MiB / 138.76 MiB [->_____________________________________________] 3.28% 1.21 MiB p/s ETA 1m50s4.92 MiB / 138.76 MiB [->_____________________________________________] 3.55% 1.21 MiB p/s ETA 1m50s5.30 MiB / 138.76 MiB [->_____________________________________________] 3.82% 1.25 MiB p/s ETA 1m46s5.55 MiB / 138.76 MiB [->_____________________________________________] 4.00% 1.25 MiB p/s ETA 1m46s5.83 MiB / 138.76 MiB [->_____________________________________________] 4.20% 1.25 MiB p/s ETA 1m46s6.11 MiB / 138.76 MiB [-->____________________________________________] 4.40% 1.26 MiB p/s ETA 1m45s6.45 MiB / 138.76 MiB [-->____________________________________________] 4.65% 1.26 MiB p/s ETA 1m44s6.89 MiB / 138.76 MiB [-->____________________________________________] 4.97% 1.26 MiB p/s ETA 1m44s7.14 MiB / 138.76 MiB [-->____________________________________________] 5.15% 1.29 MiB p/s ETA 1m42s7.30 MiB / 138.76 MiB [-->____________________________________________] 5.26% 1.29 MiB p/s ETA 1m41s7.58 MiB / 138.76 MiB [-->____________________________________________] 5.46% 1.29 MiB p/s ETA 1m41s7.86 MiB / 138.76 MiB [-->____________________________________________] 5.66% 1.28 MiB p/s ETA 1m41s8.23 MiB / 138.76 MiB [-->____________________________________________] 5.93% 1.28 MiB p/s ETA 1m41s8.58 MiB / 138.76 MiB [-->____________________________________________] 6.18% 1.28 MiB p/s ETA 1m41s8.89 MiB / 138.76 MiB [--->___________________________________________] 6.41% 1.31 MiB p/s ETA 1m38s9.23 MiB / 138.76 MiB [--->___________________________________________] 6.65% 1.31 MiB p/s ETA 1m38s9.61 MiB / 138.76 MiB [--->___________________________________________] 6.92% 1.31 MiB p/s ETA 1m38s9.98 MiB / 138.76 MiB [--->___________________________________________] 7.19% 1.35 MiB p/s ETA 1m35s10.39 MiB / 138.76 MiB [--->__________________________________________] 7.49% 1.35 MiB p/s ETA 1m35s10.67 MiB / 138.76 MiB [--->__________________________________________] 7.69% 1.35 MiB p/s ETA 1m35s11.01 MiB / 138.76 MiB [--->__________________________________________] 7.94% 1.37 MiB p/s ETA 1m33s11.39 MiB / 138.76 MiB [--->__________________________________________] 8.21% 1.37 MiB p/s ETA 1m33s11.80 MiB / 138.76 MiB [--->__________________________________________] 8.50% 1.37 MiB p/s ETA 1m32s12.23 MiB / 138.76 MiB [---->_________________________________________] 8.82% 1.41 MiB p/s ETA 1m29s12.42 MiB / 138.76 MiB [---->_________________________________________] 8.95% 1.41 MiB p/s ETA 1m29s12.51 MiB / 138.76 MiB [---->_________________________________________] 9.02% 1.41 MiB p/s ETA 1m29s12.51 MiB / 138.76 MiB [---->_________________________________________] 9.02% 1.35 MiB p/s ETA 1m33s13.08 MiB / 138.76 MiB [---->_________________________________________] 9.42% 1.35 MiB p/s ETA 1m33s13.30 MiB / 138.76 MiB [---->_________________________________________] 9.58% 1.35 MiB p/s ETA 1m32s13.48 MiB / 138.76 MiB [---->_________________________________________] 9.72% 1.37 MiB p/s ETA 1m31s13.67 MiB / 138.76 MiB [---->_________________________________________] 9.85% 1.37 MiB p/s ETA 1m31s13.70 MiB / 138.76 MiB [---->_________________________________________] 9.87% 1.37 MiB p/s ETA 1m31s13.70 MiB / 138.76 MiB [---->_________________________________________] 9.87% 1.30 MiB p/s ETA 1m35s14.20 MiB / 138.76 MiB [---->________________________________________] 10.24% 1.30 MiB p/s ETA 1m35s14.36 MiB / 138.76 MiB [---->________________________________________] 10.35% 1.30 MiB p/s ETA 1m35s14.51 MiB / 138.76 MiB [---->________________________________________] 10.46% 1.31 MiB p/s ETA 1m35s14.67 MiB / 138.76 MiB [---->________________________________________] 10.57% 1.31 MiB p/s ETA 1m34s14.76 MiB / 138.76 MiB [---->________________________________________] 10.64% 1.31 MiB p/s ETA 1m34s15.05 MiB / 138.76 MiB [---->________________________________________] 10.84% 1.28 MiB p/s ETA 1m36s15.33 MiB / 138.76 MiB [---->________________________________________] 11.05% 1.28 MiB p/s ETA 1m36s15.58 MiB / 138.76 MiB [----->_______________________________________] 11.23% 1.28 MiB p/s ETA 1m36s15.72 MiB / 138.76 MiB [----->_______________________________________] 11.33% 1.27 MiB p/s ETA 1m36s16.16 MiB / 138.76 MiB [----->_______________________________________] 11.64% 1.27 MiB p/s ETA 1m36s16.42 MiB / 138.76 MiB [----->_______________________________________] 11.83% 1.27 MiB p/s ETA 1m36s16.61 MiB / 138.76 MiB [----->_______________________________________] 11.97% 1.28 MiB p/s ETA 1m35s16.92 MiB / 138.76 MiB [----->_______________________________________] 12.19% 1.28 MiB p/s ETA 1m34s17.11 MiB / 138.76 MiB [----->_______________________________________] 12.33% 1.28 MiB p/s ETA 1m34s17.36 MiB / 138.76 MiB [----->_______________________________________] 12.51% 1.28 MiB p/s ETA 1m34s17.58 MiB / 138.76 MiB [----->_______________________________________] 12.67% 1.28 MiB p/s ETA 1m34s17.80 MiB / 138.76 MiB [----->_______________________________________] 12.83% 1.28 MiB p/s ETA 1m34s17.92 MiB / 138.76 MiB [----->_______________________________________] 12.92% 1.26 MiB p/s ETA 1m35s17.95 MiB / 138.76 MiB [----->_______________________________________] 12.94% 1.26 MiB p/s ETA 1m35s18.39 MiB / 138.76 MiB [----->_______________________________________] 13.25% 1.26 MiB p/s ETA 1m35s18.42 MiB / 138.76 MiB [----->_______________________________________] 13.28% 1.23 MiB p/s ETA 1m37s18.80 MiB / 138.76 MiB [------>______________________________________] 13.55% 1.23 MiB p/s ETA 1m37s18.95 MiB / 138.76 MiB [------>______________________________________] 13.66% 1.23 MiB p/s ETA 1m37s19.17 MiB / 138.76 MiB [------>______________________________________] 13.82% 1.23 MiB p/s ETA 1m36s19.33 MiB / 138.76 MiB [------>______________________________________] 13.93% 1.23 MiB p/s ETA 1m36s19.42 MiB / 138.76 MiB [------>______________________________________] 14.00% 1.23 MiB p/s ETA 1m36s19.67 MiB / 138.76 MiB [------>______________________________________] 14.18% 1.21 MiB p/s ETA 1m38s19.76 MiB / 138.76 MiB [------>______________________________________] 14.24% 1.21 MiB p/s ETA 1m38s19.80 MiB / 138.76 MiB [------>______________________________________] 14.27% 1.21 MiB p/s ETA 1m38s19.95 MiB / 138.76 MiB [------>______________________________________] 14.38% 1.16 MiB p/s ETA 1m42s20.11 MiB / 138.76 MiB [------>______________________________________] 14.49% 1.16 MiB p/s ETA 1m42s20.42 MiB / 138.76 MiB [------>______________________________________] 14.72% 1.16 MiB p/s ETA 1m42s20.69 MiB / 138.76 MiB [------>______________________________________] 14.91% 1.16 MiB p/s ETA 1m41s20.84 MiB / 138.76 MiB [------>______________________________________] 15.02% 1.16 MiB p/s ETA 1m41s21.03 MiB / 138.76 MiB [------>______________________________________] 15.16% 1.16 MiB p/s ETA 1m41s21.25 MiB / 138.76 MiB [------>______________________________________] 15.31% 1.15 MiB p/s ETA 1m42s21.58 MiB / 138.76 MiB [------>______________________________________] 15.55% 1.15 MiB p/s ETA 1m41s21.76 MiB / 138.76 MiB [------->_____________________________________] 15.69% 1.15 MiB p/s ETA 1m41s22.06 MiB / 138.76 MiB [------->_____________________________________] 15.90% 1.16 MiB p/s ETA 1m40s22.37 MiB / 138.76 MiB [------->_____________________________________] 16.12% 1.16 MiB p/s ETA 1m40s22.62 MiB / 138.76 MiB [------->_____________________________________] 16.30% 1.16 MiB p/s ETA 1m39s22.89 MiB / 138.76 MiB [------->_____________________________________] 16.50% 1.18 MiB p/s ETA 1m38s23.01 MiB / 138.76 MiB [------->_____________________________________] 16.59% 1.18 MiB p/s ETA 1m38s23.33 MiB / 138.76 MiB [------->_____________________________________] 16.81% 1.18 MiB p/s ETA 1m38s23.61 MiB / 138.76 MiB [------->_____________________________________] 17.01% 1.18 MiB p/s ETA 1m37s23.92 MiB / 138.76 MiB [------->_____________________________________] 17.24% 1.18 MiB p/s ETA 1m37s24.23 MiB / 138.76 MiB [------->_____________________________________] 17.46% 1.18 MiB p/s ETA 1m37s24.58 MiB / 138.76 MiB [------->_____________________________________] 17.71% 1.21 MiB p/s ETA 1m34s24.98 MiB / 138.76 MiB [-------->____________________________________] 18.00% 1.21 MiB p/s ETA 1m34s25.36 MiB / 138.76 MiB [-------->____________________________________] 18.28% 1.21 MiB p/s ETA 1m33s25.76 MiB / 138.76 MiB [-------->____________________________________] 18.57% 1.26 MiB p/s ETA 1m29s26.14 MiB / 138.76 MiB [-------->____________________________________] 18.84% 1.26 MiB p/s ETA 1m29s26.51 MiB / 138.76 MiB [-------->____________________________________] 19.11% 1.26 MiB p/s ETA 1m29s26.83 MiB / 138.76 MiB [-------->____________________________________] 19.33% 1.29 MiB p/s ETA 1m26s27.20 MiB / 138.76 MiB [-------->____________________________________] 19.60% 1.29 MiB p/s ETA 1m26s27.58 MiB / 138.76 MiB [-------->____________________________________] 19.87% 1.29 MiB p/s ETA 1m26s27.98 MiB / 138.76 MiB [--------->___________________________________] 20.17% 1.33 MiB p/s ETA 1m23s28.39 MiB / 138.76 MiB [--------->___________________________________] 20.46% 1.33 MiB p/s ETA 1m22s28.76 MiB / 138.76 MiB [--------->___________________________________] 20.73% 1.33 MiB p/s ETA 1m22s29.20 MiB / 138.76 MiB [--------->___________________________________] 21.05% 1.38 MiB p/s ETA 1m19s29.42 MiB / 138.76 MiB [--------->___________________________________] 21.20% 1.38 MiB p/s ETA 1m19s29.83 MiB / 138.76 MiB [--------->___________________________________] 21.50% 1.38 MiB p/s ETA 1m19s30.11 MiB / 138.76 MiB [--------->___________________________________] 21.70% 1.38 MiB p/s ETA 1m18s30.14 MiB / 138.76 MiB [--------->___________________________________] 21.72% 1.38 MiB p/s ETA 1m18s30.36 MiB / 138.76 MiB [--------->___________________________________] 21.88% 1.38 MiB p/s ETA 1m18s30.70 MiB / 138.76 MiB [--------->___________________________________] 22.13% 1.36 MiB p/s ETA 1m19s30.98 MiB / 138.76 MiB [---------->__________________________________] 22.33% 1.36 MiB p/s ETA 1m19s31.23 MiB / 138.76 MiB [---------->__________________________________] 22.51% 1.36 MiB p/s ETA 1m19s31.51 MiB / 138.76 MiB [---------->__________________________________] 22.71% 1.36 MiB p/s ETA 1m18s31.80 MiB / 138.76 MiB [---------->__________________________________] 22.91% 1.36 MiB p/s ETA 1m18s32.22 MiB / 138.76 MiB [---------->__________________________________] 23.22% 1.36 MiB p/s ETA 1m18s32.61 MiB / 138.76 MiB [---------->__________________________________] 23.50% 1.39 MiB p/s ETA 1m16s33.03 MiB / 138.76 MiB [---------->__________________________________] 23.80% 1.39 MiB p/s ETA 1m16s33.42 MiB / 138.76 MiB [---------->__________________________________] 24.09% 1.39 MiB p/s ETA 1m15s33.86 MiB / 138.76 MiB [---------->__________________________________] 24.40% 1.43 MiB p/s ETA 1m13s34.20 MiB / 138.76 MiB [----------->_________________________________] 24.65% 1.43 MiB p/s ETA 1m12s34.39 MiB / 138.76 MiB [----------->_________________________________] 24.78% 1.43 MiB p/s ETA 1m12s34.67 MiB / 138.76 MiB [----------->_________________________________] 24.99% 1.43 MiB p/s ETA 1m12s34.92 MiB / 138.76 MiB [----------->_________________________________] 25.17% 1.43 MiB p/s ETA 1m12s35.17 MiB / 138.76 MiB [----------->_________________________________] 25.35% 1.43 MiB p/s ETA 1m12s35.48 MiB / 138.76 MiB [----------->_________________________________] 25.57% 1.42 MiB p/s ETA 1m12s35.89 MiB / 138.76 MiB [----------->_________________________________] 25.86% 1.42 MiB p/s ETA 1m12s36.20 MiB / 138.76 MiB [----------->_________________________________] 26.09% 1.42 MiB p/s ETA 1m12s36.51 MiB / 138.76 MiB [----------->_________________________________] 26.31% 1.44 MiB p/s ETA 1m10s36.89 MiB / 138.76 MiB [----------->_________________________________] 26.59% 1.44 MiB p/s ETA 1m10s37.23 MiB / 138.76 MiB [------------>________________________________] 26.83% 1.44 MiB p/s ETA 1m10s37.61 MiB / 138.76 MiB [------------>_________________________________] 27.10% 1.47 MiB p/s ETA 1m8s37.98 MiB / 138.76 MiB [------------>_________________________________] 27.37% 1.47 MiB p/s ETA 1m8s38.33 MiB / 138.76 MiB [------------>_________________________________] 27.62% 1.47 MiB p/s ETA 1m8s38.67 MiB / 138.76 MiB [------------>_________________________________] 27.87% 1.49 MiB p/s ETA 1m7s39.01 MiB / 138.76 MiB [------------>_________________________________] 28.12% 1.49 MiB p/s ETA 1m7s39.39 MiB / 138.76 MiB [------------->________________________________] 28.39% 1.49 MiB p/s ETA 1m6s39.55 MiB / 138.76 MiB [------------->________________________________] 28.50% 1.48 MiB p/s ETA 1m6s39.83 MiB / 138.76 MiB [------------->________________________________] 28.70% 1.48 MiB p/s ETA 1m6s40.14 MiB / 138.76 MiB [------------->________________________________] 28.93% 1.48 MiB p/s ETA 1m6s40.55 MiB / 138.76 MiB [------------->________________________________] 29.22% 1.50 MiB p/s ETA 1m5s40.86 MiB / 138.76 MiB [------------->________________________________] 29.45% 1.50 MiB p/s ETA 1m5s41.26 MiB / 138.76 MiB [------------->________________________________] 29.74% 1.50 MiB p/s ETA 1m5s41.70 MiB / 138.76 MiB [------------->________________________________] 30.05% 1.52 MiB p/s ETA 1m3s42.11 MiB / 138.76 MiB [------------->________________________________] 30.35% 1.52 MiB p/s ETA 1m3s42.51 MiB / 138.76 MiB [-------------->_______________________________] 30.64% 1.52 MiB p/s ETA 1m3s42.95 MiB / 138.76 MiB [-------------->_______________________________] 30.95% 1.56 MiB p/s ETA 1m1s43.36 MiB / 138.76 MiB [-------------->_______________________________] 31.25% 1.56 MiB p/s ETA 1m1s43.76 MiB / 138.76 MiB [-------------->_______________________________] 31.54% 1.56 MiB p/s ETA 1m0s44.08 MiB / 138.76 MiB [-------------->________________________________] 31.76% 1.58 MiB p/s ETA 59s44.42 MiB / 138.76 MiB [--------------->_______________________________] 32.01% 1.58 MiB p/s ETA 59s44.80 MiB / 138.76 MiB [--------------->_______________________________] 32.28% 1.58 MiB p/s ETA 59s45.11 MiB / 138.76 MiB [--------------->_______________________________] 32.51% 1.59 MiB p/s ETA 58s45.48 MiB / 138.76 MiB [--------------->_______________________________] 32.78% 1.59 MiB p/s ETA 58s45.76 MiB / 138.76 MiB [--------------->_______________________________] 32.98% 1.59 MiB p/s ETA 58s46.14 MiB / 138.76 MiB [--------------->_______________________________] 33.25% 1.60 MiB p/s ETA 57s46.48 MiB / 138.76 MiB [--------------->_______________________________] 33.50% 1.60 MiB p/s ETA 57s46.83 MiB / 138.76 MiB [--------------->_______________________________] 33.75% 1.60 MiB p/s ETA 57s46.89 MiB / 138.76 MiB [--------------->_______________________________] 33.79% 1.58 MiB p/s ETA 58s47.45 MiB / 138.76 MiB [---------------->______________________________] 34.20% 1.58 MiB p/s ETA 57s47.80 MiB / 138.76 MiB [---------------->______________________________] 34.44% 1.58 MiB p/s ETA 57s48.08 MiB / 138.76 MiB [---------------->______________________________] 34.65% 1.60 MiB p/s ETA 56s48.33 MiB / 138.76 MiB [---------------->______________________________] 34.83% 1.60 MiB p/s ETA 56s48.61 MiB / 138.76 MiB [---------------->______________________________] 35.03% 1.60 MiB p/s ETA 56s48.70 MiB / 138.76 MiB [---------------->______________________________] 35.10% 1.57 MiB p/s ETA 57s48.92 MiB / 138.76 MiB [---------------->______________________________] 35.26% 1.57 MiB p/s ETA 57s49.23 MiB / 138.76 MiB [---------------->______________________________] 35.48% 1.57 MiB p/s ETA 57s49.51 MiB / 138.76 MiB [---------------->______________________________] 35.68% 1.55 MiB p/s ETA 57s49.86 MiB / 138.76 MiB [---------------->______________________________] 35.93% 1.55 MiB p/s ETA 57s50.12 MiB / 138.76 MiB [---------------->______________________________] 36.12% 1.55 MiB p/s ETA 57s50.39 MiB / 138.76 MiB [----------------->_____________________________] 36.31% 1.55 MiB p/s ETA 57s50.69 MiB / 138.76 MiB [----------------->_____________________________] 36.53% 1.55 MiB p/s ETA 56s50.95 MiB / 138.76 MiB [----------------->_____________________________] 36.72% 1.55 MiB p/s ETA 56s51.30 MiB / 138.76 MiB [----------------->_____________________________] 36.97% 1.54 MiB p/s ETA 56s51.61 MiB / 138.76 MiB [----------------->_____________________________] 37.19% 1.54 MiB p/s ETA 56s51.92 MiB / 138.76 MiB [----------------->_____________________________] 37.42% 1.54 MiB p/s ETA 56s52.17 MiB / 138.76 MiB [----------------->_____________________________] 37.60% 1.54 MiB p/s ETA 56s52.23 MiB / 138.76 MiB [----------------->_____________________________] 37.64% 1.54 MiB p/s ETA 56s52.86 MiB / 138.76 MiB [----------------->_____________________________] 38.09% 1.54 MiB p/s ETA 55s53.26 MiB / 138.76 MiB [------------------>____________________________] 38.39% 1.56 MiB p/s ETA 54s53.67 MiB / 138.76 MiB [------------------>____________________________] 38.68% 1.56 MiB p/s ETA 54s54.01 MiB / 138.76 MiB [------------------>____________________________] 38.93% 1.56 MiB p/s ETA 54s54.42 MiB / 138.76 MiB [------------------>____________________________] 39.22% 1.58 MiB p/s ETA 53s54.83 MiB / 138.76 MiB [------------------>____________________________] 39.51% 1.58 MiB p/s ETA 53s55.17 MiB / 138.76 MiB [------------------>____________________________] 39.76% 1.58 MiB p/s ETA 52s55.58 MiB / 138.76 MiB [------------------>____________________________] 40.05% 1.60 MiB p/s ETA 51s55.95 MiB / 138.76 MiB [------------------>____________________________] 40.32% 1.60 MiB p/s ETA 51s56.20 MiB / 138.76 MiB [------------------->___________________________] 40.50% 1.60 MiB p/s ETA 51s56.48 MiB / 138.76 MiB [------------------->___________________________] 40.71% 1.60 MiB p/s ETA 51s56.89 MiB / 138.76 MiB [------------------->___________________________] 41.00% 1.60 MiB p/s ETA 51s57.17 MiB / 138.76 MiB [------------------->___________________________] 41.20% 1.60 MiB p/s ETA 51s57.30 MiB / 138.76 MiB [------------------->___________________________] 41.29% 1.58 MiB p/s ETA 51s57.58 MiB / 138.76 MiB [------------------->___________________________] 41.49% 1.58 MiB p/s ETA 51s57.89 MiB / 138.76 MiB [------------------->___________________________] 41.72% 1.58 MiB p/s ETA 51s58.20 MiB / 138.76 MiB [------------------->___________________________] 41.94% 1.58 MiB p/s ETA 51s58.58 MiB / 138.76 MiB [------------------->___________________________] 42.21% 1.58 MiB p/s ETA 50s58.80 MiB / 138.76 MiB [------------------->___________________________] 42.37% 1.58 MiB p/s ETA 50s59.14 MiB / 138.76 MiB [-------------------->__________________________] 42.62% 1.58 MiB p/s ETA 50s59.26 MiB / 138.76 MiB [-------------------->__________________________] 42.71% 1.58 MiB p/s ETA 50s59.70 MiB / 138.76 MiB [-------------------->__________________________] 43.03% 1.58 MiB p/s ETA 50s60.05 MiB / 138.76 MiB [-------------------->__________________________] 43.27% 1.57 MiB p/s ETA 50s60.33 MiB / 138.76 MiB [-------------------->__________________________] 43.48% 1.57 MiB p/s ETA 49s60.61 MiB / 138.76 MiB [-------------------->__________________________] 43.68% 1.57 MiB p/s ETA 49s60.89 MiB / 138.76 MiB [-------------------->__________________________] 43.88% 1.56 MiB p/s ETA 49s61.17 MiB / 138.76 MiB [-------------------->__________________________] 44.08% 1.56 MiB p/s ETA 49s61.26 MiB / 138.76 MiB [-------------------->__________________________] 44.15% 1.56 MiB p/s ETA 49s61.83 MiB / 138.76 MiB [-------------------->__________________________] 44.56% 1.56 MiB p/s ETA 49s62.17 MiB / 138.76 MiB [--------------------->_________________________] 44.80% 1.56 MiB p/s ETA 49s62.51 MiB / 138.76 MiB [--------------------->_________________________] 45.05% 1.56 MiB p/s ETA 48s62.78 MiB / 138.76 MiB [--------------------->_________________________] 45.24% 1.56 MiB p/s ETA 48s63.14 MiB / 138.76 MiB [--------------------->_________________________] 45.50% 1.56 MiB p/s ETA 48s63.45 MiB / 138.76 MiB [--------------------->_________________________] 45.73% 1.56 MiB p/s ETA 48s63.70 MiB / 138.76 MiB [--------------------->_________________________] 45.91% 1.56 MiB p/s ETA 48s63.92 MiB / 138.76 MiB [--------------------->_________________________] 46.07% 1.56 MiB p/s ETA 47s64.17 MiB / 138.76 MiB [--------------------->_________________________] 46.25% 1.56 MiB p/s ETA 47s64.42 MiB / 138.76 MiB [--------------------->_________________________] 46.43% 1.54 MiB p/s ETA 48s64.42 MiB / 138.76 MiB [--------------------->_________________________] 46.43% 1.54 MiB p/s ETA 48s64.89 MiB / 138.76 MiB [--------------------->_________________________] 46.76% 1.54 MiB p/s ETA 48s65.30 MiB / 138.76 MiB [---------------------->________________________] 47.06% 1.53 MiB p/s ETA 47s65.51 MiB / 138.76 MiB [---------------------->________________________] 47.21% 1.53 MiB p/s ETA 47s65.61 MiB / 138.76 MiB [---------------------->________________________] 47.28% 1.53 MiB p/s ETA 47s66.08 MiB / 138.76 MiB [---------------------->________________________] 47.62% 1.52 MiB p/s ETA 47s66.33 MiB / 138.76 MiB [---------------------->________________________] 47.80% 1.52 MiB p/s ETA 47s66.67 MiB / 138.76 MiB [---------------------->________________________] 48.05% 1.52 MiB p/s ETA 47s66.86 MiB / 138.76 MiB [---------------------->________________________] 48.18% 1.50 MiB p/s ETA 47s67.17 MiB / 138.76 MiB [---------------------->________________________] 48.41% 1.50 MiB p/s ETA 47s67.42 MiB / 138.76 MiB [---------------------->________________________] 48.59% 1.50 MiB p/s ETA 47s67.51 MiB / 138.76 MiB [---------------------->________________________] 48.66% 1.48 MiB p/s ETA 48s67.70 MiB / 138.76 MiB [---------------------->________________________] 48.79% 1.48 MiB p/s ETA 48s68.01 MiB / 138.76 MiB [----------------------->_______________________] 49.02% 1.48 MiB p/s ETA 47s68.26 MiB / 138.76 MiB [----------------------->_______________________] 49.20% 1.46 MiB p/s ETA 48s68.51 MiB / 138.76 MiB [----------------------->_______________________] 49.38% 1.46 MiB p/s ETA 48s68.83 MiB / 138.76 MiB [----------------------->_______________________] 49.60% 1.46 MiB p/s ETA 47s69.05 MiB / 138.76 MiB [----------------------->_______________________] 49.76% 1.45 MiB p/s ETA 48s69.14 MiB / 138.76 MiB [----------------------->_______________________] 49.83% 1.45 MiB p/s ETA 47s69.26 MiB / 138.76 MiB [----------------------->_______________________] 49.92% 1.45 MiB p/s ETA 47s69.45 MiB / 138.76 MiB [----------------------->_______________________] 50.05% 1.40 MiB p/s ETA 49s69.62 MiB / 138.76 MiB [----------------------->_______________________] 50.18% 1.40 MiB p/s ETA 49s69.98 MiB / 138.76 MiB [----------------------->_______________________] 50.43% 1.40 MiB p/s ETA 49s70.23 MiB / 138.76 MiB [----------------------->_______________________] 50.61% 1.40 MiB p/s ETA 49s70.45 MiB / 138.76 MiB [----------------------->_______________________] 50.77% 1.40 MiB p/s ETA 48s70.45 MiB / 138.76 MiB [----------------------->_______________________] 50.77% 1.40 MiB p/s ETA 48s70.48 MiB / 138.76 MiB [----------------------->_______________________] 50.79% 1.33 MiB p/s ETA 51s70.48 MiB / 138.76 MiB [----------------------->_______________________] 50.79% 1.33 MiB p/s ETA 51s71.14 MiB / 138.76 MiB [------------------------>______________________] 51.27% 1.33 MiB p/s ETA 50s71.30 MiB / 138.76 MiB [------------------------>______________________] 51.38% 1.33 MiB p/s ETA 50s71.48 MiB / 138.76 MiB [------------------------>______________________] 51.52% 1.33 MiB p/s ETA 50s71.48 MiB / 138.76 MiB [------------------------>______________________] 51.52% 1.33 MiB p/s ETA 50s71.84 MiB / 138.76 MiB [------------------------>______________________] 51.77% 1.31 MiB p/s ETA 51s71.91 MiB / 138.76 MiB [------------------------>______________________] 51.82% 1.31 MiB p/s ETA 51s72.16 MiB / 138.76 MiB [------------------------>______________________] 52.00% 1.31 MiB p/s ETA 50s72.36 MiB / 138.76 MiB [------------------------>______________________] 52.15% 1.28 MiB p/s ETA 51s72.55 MiB / 138.76 MiB [------------------------>______________________] 52.28% 1.28 MiB p/s ETA 51s72.70 MiB / 138.76 MiB [------------------------>______________________] 52.39% 1.28 MiB p/s ETA 51s72.84 MiB / 138.76 MiB [------------------------>______________________] 52.50% 1.25 MiB p/s ETA 52s72.98 MiB / 138.76 MiB [------------------------>______________________] 52.60% 1.25 MiB p/s ETA 52s73.17 MiB / 138.76 MiB [------------------------>______________________] 52.73% 1.25 MiB p/s ETA 52s73.44 MiB / 138.76 MiB [------------------------>______________________] 52.92% 1.23 MiB p/s ETA 53s73.69 MiB / 138.76 MiB [------------------------>______________________] 53.10% 1.23 MiB p/s ETA 52s73.95 MiB / 138.76 MiB [------------------------->_____________________] 53.29% 1.23 MiB p/s ETA 52s74.22 MiB / 138.76 MiB [------------------------->_____________________] 53.49% 1.24 MiB p/s ETA 52s74.45 MiB / 138.76 MiB [------------------------->_____________________] 53.66% 1.24 MiB p/s ETA 52s74.76 MiB / 138.76 MiB [------------------------->_____________________] 53.88% 1.24 MiB p/s ETA 51s75.11 MiB / 138.76 MiB [------------------------->_____________________] 54.13% 1.25 MiB p/s ETA 50s75.39 MiB / 138.76 MiB [------------------------->_____________________] 54.33% 1.25 MiB p/s ETA 50s75.73 MiB / 138.76 MiB [------------------------->_____________________] 54.58% 1.25 MiB p/s ETA 50s76.14 MiB / 138.76 MiB [------------------------->_____________________] 54.87% 1.28 MiB p/s ETA 48s76.45 MiB / 138.76 MiB [------------------------->_____________________] 55.10% 1.28 MiB p/s ETA 48s76.45 MiB / 138.76 MiB [------------------------->_____________________] 55.10% 1.28 MiB p/s ETA 48s77.26 MiB / 138.76 MiB [-------------------------->____________________] 55.68% 1.32 MiB p/s ETA 46s77.55 MiB / 138.76 MiB [-------------------------->____________________] 55.88% 1.32 MiB p/s ETA 46s77.67 MiB / 138.76 MiB [-------------------------->____________________] 55.97% 1.32 MiB p/s ETA 46s77.92 MiB / 138.76 MiB [-------------------------->____________________] 56.15% 1.31 MiB p/s ETA 46s77.92 MiB / 138.76 MiB [-------------------------->____________________] 56.15% 1.31 MiB p/s ETA 46s78.55 MiB / 138.76 MiB [-------------------------->____________________] 56.61% 1.31 MiB p/s ETA 46s78.83 MiB / 138.76 MiB [-------------------------->____________________] 56.81% 1.32 MiB p/s ETA 45s78.98 MiB / 138.76 MiB [-------------------------->____________________] 56.92% 1.32 MiB p/s ETA 45s79.26 MiB / 138.76 MiB [-------------------------->____________________] 57.12% 1.32 MiB p/s ETA 45s79.58 MiB / 138.76 MiB [-------------------------->____________________] 57.35% 1.31 MiB p/s ETA 45s79.70 MiB / 138.76 MiB [-------------------------->____________________] 57.44% 1.31 MiB p/s ETA 44s79.98 MiB / 138.76 MiB [--------------------------->___________________] 57.64% 1.31 MiB p/s ETA 44s80.23 MiB / 138.76 MiB [--------------------------->___________________] 57.82% 1.30 MiB p/s ETA 45s80.55 MiB / 138.76 MiB [--------------------------->___________________] 58.05% 1.30 MiB p/s ETA 44s80.70 MiB / 138.76 MiB [--------------------------->___________________] 58.16% 1.30 MiB p/s ETA 44s80.73 MiB / 138.76 MiB [--------------------------->___________________] 58.18% 1.27 MiB p/s ETA 45s81.36 MiB / 138.76 MiB [--------------------------->___________________] 58.63% 1.27 MiB p/s ETA 45s81.58 MiB / 138.76 MiB [--------------------------->___________________] 58.79% 1.27 MiB p/s ETA 45s81.89 MiB / 138.76 MiB [--------------------------->___________________] 59.02% 1.31 MiB p/s ETA 43s82.08 MiB / 138.76 MiB [--------------------------->___________________] 59.15% 1.31 MiB p/s ETA 43s82.33 MiB / 138.76 MiB [--------------------------->___________________] 59.33% 1.31 MiB p/s ETA 43s82.64 MiB / 138.76 MiB [--------------------------->___________________] 59.56% 1.31 MiB p/s ETA 42s82.98 MiB / 138.76 MiB [---------------------------->__________________] 59.80% 1.31 MiB p/s ETA 42s83.36 MiB / 138.76 MiB [---------------------------->__________________] 60.07% 1.31 MiB p/s ETA 42s83.80 MiB / 138.76 MiB [---------------------------->__________________] 60.39% 1.35 MiB p/s ETA 40s84.20 MiB / 138.76 MiB [---------------------------->__________________] 60.68% 1.35 MiB p/s ETA 40s84.70 MiB / 138.76 MiB [---------------------------->__________________] 61.04% 1.35 MiB p/s ETA 40s85.14 MiB / 138.76 MiB [---------------------------->__________________] 61.36% 1.41 MiB p/s ETA 38s85.61 MiB / 138.76 MiB [---------------------------->__________________] 61.70% 1.41 MiB p/s ETA 37s86.05 MiB / 138.76 MiB [----------------------------->_________________] 62.01% 1.41 MiB p/s ETA 37s86.14 MiB / 138.76 MiB [----------------------------->_________________] 62.08% 1.42 MiB p/s ETA 36s86.73 MiB / 138.76 MiB [----------------------------->_________________] 62.51% 1.42 MiB p/s ETA 36s87.17 MiB / 138.76 MiB [----------------------------->_________________] 62.82% 1.42 MiB p/s ETA 36s87.55 MiB / 138.76 MiB [----------------------------->_________________] 63.09% 1.48 MiB p/s ETA 34s87.95 MiB / 138.76 MiB [----------------------------->_________________] 63.38% 1.48 MiB p/s ETA 34s88.23 MiB / 138.76 MiB [----------------------------->_________________] 63.59% 1.48 MiB p/s ETA 34s88.61 MiB / 138.76 MiB [------------------------------>________________] 63.86% 1.50 MiB p/s ETA 33s88.80 MiB / 138.76 MiB [------------------------------>________________] 63.99% 1.50 MiB p/s ETA 33s89.23 MiB / 138.76 MiB [------------------------------>________________] 64.31% 1.50 MiB p/s ETA 33s89.70 MiB / 138.76 MiB [------------------------------>________________] 64.65% 1.52 MiB p/s ETA 32s90.14 MiB / 138.76 MiB [------------------------------>________________] 64.96% 1.52 MiB p/s ETA 31s90.58 MiB / 138.76 MiB [------------------------------>________________] 65.28% 1.52 MiB p/s ETA 31s91.05 MiB / 138.76 MiB [------------------------------>________________] 65.61% 1.57 MiB p/s ETA 30s91.51 MiB / 138.76 MiB [------------------------------>________________] 65.95% 1.57 MiB p/s ETA 30s91.92 MiB / 138.76 MiB [------------------------------->_______________] 66.24% 1.57 MiB p/s ETA 29s92.39 MiB / 138.76 MiB [------------------------------->_______________] 66.58% 1.61 MiB p/s ETA 28s92.83 MiB / 138.76 MiB [------------------------------->_______________] 66.90% 1.61 MiB p/s ETA 28s93.20 MiB / 138.76 MiB [------------------------------->_______________] 67.17% 1.61 MiB p/s ETA 28s93.55 MiB / 138.76 MiB [------------------------------->_______________] 67.42% 1.63 MiB p/s ETA 27s94.01 MiB / 138.76 MiB [------------------------------->_______________] 67.75% 1.63 MiB p/s ETA 27s94.45 MiB / 138.76 MiB [------------------------------->_______________] 68.07% 1.63 MiB p/s ETA 27s94.89 MiB / 138.76 MiB [-------------------------------->______________] 68.38% 1.67 MiB p/s ETA 26s95.36 MiB / 138.76 MiB [-------------------------------->______________] 68.72% 1.67 MiB p/s ETA 25s95.80 MiB / 138.76 MiB [-------------------------------->______________] 69.04% 1.67 MiB p/s ETA 25s96.23 MiB / 138.76 MiB [-------------------------------->______________] 69.35% 1.71 MiB p/s ETA 24s96.67 MiB / 138.76 MiB [-------------------------------->______________] 69.67% 1.71 MiB p/s ETA 24s97.14 MiB / 138.76 MiB [-------------------------------->______________] 70.01% 1.71 MiB p/s ETA 24s97.55 MiB / 138.76 MiB [--------------------------------->_____________] 70.30% 1.74 MiB p/s ETA 23s97.92 MiB / 138.76 MiB [--------------------------------->_____________] 70.57% 1.74 MiB p/s ETA 23s98.05 MiB / 138.76 MiB [--------------------------------->_____________] 70.66% 1.74 MiB p/s ETA 23s98.70 MiB / 138.76 MiB [--------------------------------->_____________] 71.13% 1.75 MiB p/s ETA 22s99.05 MiB / 138.76 MiB [--------------------------------->_____________] 71.38% 1.75 MiB p/s ETA 22s99.39 MiB / 138.76 MiB [--------------------------------->_____________] 71.63% 1.75 MiB p/s ETA 22s99.61 MiB / 138.76 MiB [--------------------------------->_____________] 71.78% 1.74 MiB p/s ETA 22s99.83 MiB / 138.76 MiB [--------------------------------->_____________] 71.94% 1.74 MiB p/s ETA 22s100.30 MiB / 138.76 MiB [--------------------------------->____________] 72.28% 1.74 MiB p/s ETA 22s100.76 MiB / 138.76 MiB [--------------------------------->____________] 72.62% 1.75 MiB p/s ETA 21s101.08 MiB / 138.76 MiB [--------------------------------->____________] 72.84% 1.75 MiB p/s ETA 21s101.36 MiB / 138.76 MiB [--------------------------------->____________] 73.05% 1.75 MiB p/s ETA 21s101.67 MiB / 138.76 MiB [--------------------------------->____________] 73.27% 1.73 MiB p/s ETA 21s102.01 MiB / 138.76 MiB [--------------------------------->____________] 73.52% 1.73 MiB p/s ETA 21s102.30 MiB / 138.76 MiB [--------------------------------->____________] 73.72% 1.73 MiB p/s ETA 21s102.36 MiB / 138.76 MiB [--------------------------------->____________] 73.77% 1.69 MiB p/s ETA 21s102.98 MiB / 138.76 MiB [---------------------------------->___________] 74.22% 1.69 MiB p/s ETA 21s103.33 MiB / 138.76 MiB [---------------------------------->___________] 74.46% 1.69 MiB p/s ETA 20s103.70 MiB / 138.76 MiB [---------------------------------->___________] 74.73% 1.73 MiB p/s ETA 20s103.92 MiB / 138.76 MiB [---------------------------------->___________] 74.89% 1.73 MiB p/s ETA 20s104.17 MiB / 138.76 MiB [---------------------------------->___________] 75.07% 1.73 MiB p/s ETA 19s104.23 MiB / 138.76 MiB [---------------------------------->___________] 75.12% 1.68 MiB p/s ETA 20s104.23 MiB / 138.76 MiB [---------------------------------->___________] 75.12% 1.68 MiB p/s ETA 20s104.42 MiB / 138.76 MiB [---------------------------------->___________] 75.25% 1.68 MiB p/s ETA 20s104.83 MiB / 138.76 MiB [---------------------------------->___________] 75.55% 1.63 MiB p/s ETA 20s105.36 MiB / 138.76 MiB [---------------------------------->___________] 75.93% 1.63 MiB p/s ETA 20s105.61 MiB / 138.76 MiB [----------------------------------->__________] 76.11% 1.63 MiB p/s ETA 20s105.89 MiB / 138.76 MiB [----------------------------------->__________] 76.31% 1.64 MiB p/s ETA 20s106.08 MiB / 138.76 MiB [----------------------------------->__________] 76.45% 1.64 MiB p/s ETA 19s106.42 MiB / 138.76 MiB [----------------------------------->__________] 76.69% 1.64 MiB p/s ETA 19s106.61 MiB / 138.76 MiB [----------------------------------->__________] 76.83% 1.61 MiB p/s ETA 19s106.92 MiB / 138.76 MiB [----------------------------------->__________] 77.05% 1.61 MiB p/s ETA 19s107.17 MiB / 138.76 MiB [----------------------------------->__________] 77.23% 1.61 MiB p/s ETA 19s107.45 MiB / 138.76 MiB [----------------------------------->__________] 77.44% 1.60 MiB p/s ETA 19s107.67 MiB / 138.76 MiB [----------------------------------->__________] 77.59% 1.60 MiB p/s ETA 19s107.98 MiB / 138.76 MiB [----------------------------------->__________] 77.82% 1.60 MiB p/s ETA 19s108.42 MiB / 138.76 MiB [----------------------------------->__________] 78.14% 1.60 MiB p/s ETA 18s108.89 MiB / 138.76 MiB [------------------------------------>_________] 78.47% 1.60 MiB p/s ETA 18s109.26 MiB / 138.76 MiB [------------------------------------>_________] 78.74% 1.60 MiB p/s ETA 18s109.61 MiB / 138.76 MiB [------------------------------------>_________] 78.99% 1.62 MiB p/s ETA 17s110.01 MiB / 138.76 MiB [------------------------------------>_________] 79.28% 1.62 MiB p/s ETA 17s110.39 MiB / 138.76 MiB [------------------------------------>_________] 79.55% 1.62 MiB p/s ETA 17s110.73 MiB / 138.76 MiB [------------------------------------>_________] 79.80% 1.64 MiB p/s ETA 17s111.11 MiB / 138.76 MiB [------------------------------------>_________] 80.07% 1.64 MiB p/s ETA 16s111.45 MiB / 138.76 MiB [------------------------------------>_________] 80.32% 1.64 MiB p/s ETA 16s111.83 MiB / 138.76 MiB [------------------------------------->________] 80.59% 1.65 MiB p/s ETA 16s112.30 MiB / 138.76 MiB [------------------------------------->________] 80.93% 1.65 MiB p/s ETA 16s112.73 MiB / 138.76 MiB [------------------------------------->________] 81.24% 1.65 MiB p/s ETA 15s113.20 MiB / 138.76 MiB [------------------------------------->________] 81.58% 1.69 MiB p/s ETA 15s113.61 MiB / 138.76 MiB [------------------------------------->________] 81.87% 1.69 MiB p/s ETA 14s114.08 MiB / 138.76 MiB [------------------------------------->________] 82.21% 1.69 MiB p/s ETA 14s114.48 MiB / 138.76 MiB [------------------------------------->________] 82.50% 1.72 MiB p/s ETA 14s114.95 MiB / 138.76 MiB [-------------------------------------->_______] 82.84% 1.72 MiB p/s ETA 13s115.39 MiB / 138.76 MiB [-------------------------------------->_______] 83.16% 1.72 MiB p/s ETA 13s115.83 MiB / 138.76 MiB [-------------------------------------->_______] 83.47% 1.75 MiB p/s ETA 13s116.26 MiB / 138.76 MiB [-------------------------------------->_______] 83.79% 1.75 MiB p/s ETA 12s116.70 MiB / 138.76 MiB [-------------------------------------->_______] 84.10% 1.75 MiB p/s ETA 12s117.17 MiB / 138.76 MiB [-------------------------------------->_______] 84.44% 1.79 MiB p/s ETA 12s117.51 MiB / 138.76 MiB [-------------------------------------->_______] 84.69% 1.79 MiB p/s ETA 11s117.67 MiB / 138.76 MiB [--------------------------------------->______] 84.80% 1.79 MiB p/s ETA 11s117.98 MiB / 138.76 MiB [--------------------------------------->______] 85.03% 1.76 MiB p/s ETA 11s118.30 MiB / 138.76 MiB [--------------------------------------->______] 85.25% 1.76 MiB p/s ETA 11s118.61 MiB / 138.76 MiB [--------------------------------------->______] 85.48% 1.76 MiB p/s ETA 11s118.98 MiB / 138.76 MiB [--------------------------------------->______] 85.75% 1.75 MiB p/s ETA 11s119.26 MiB / 138.76 MiB [--------------------------------------->______] 85.95% 1.75 MiB p/s ETA 11s119.61 MiB / 138.76 MiB [--------------------------------------->______] 86.20% 1.75 MiB p/s ETA 10s119.80 MiB / 138.76 MiB [--------------------------------------->______] 86.33% 1.73 MiB p/s ETA 10s119.80 MiB / 138.76 MiB [--------------------------------------->______] 86.33% 1.73 MiB p/s ETA 10s120.17 MiB / 138.76 MiB [--------------------------------------->______] 86.60% 1.73 MiB p/s ETA 10s120.51 MiB / 138.76 MiB [--------------------------------------->______] 86.85% 1.69 MiB p/s ETA 10s120.76 MiB / 138.76 MiB [---------------------------------------->_____] 87.03% 1.69 MiB p/s ETA 10s121.01 MiB / 138.76 MiB [---------------------------------------->_____] 87.21% 1.69 MiB p/s ETA 10s121.33 MiB / 138.76 MiB [---------------------------------------->_____] 87.44% 1.67 MiB p/s ETA 10s121.64 MiB / 138.76 MiB [---------------------------------------->_____] 87.66% 1.67 MiB p/s ETA 10s121.73 MiB / 138.76 MiB [---------------------------------------->_____] 87.73% 1.67 MiB p/s ETA 10s122.30 MiB / 138.76 MiB [----------------------------------------->_____] 88.13% 1.67 MiB p/s ETA 9s122.58 MiB / 138.76 MiB [----------------------------------------->_____] 88.34% 1.67 MiB p/s ETA 9s122.86 MiB / 138.76 MiB [----------------------------------------->_____] 88.54% 1.67 MiB p/s ETA 9s123.14 MiB / 138.76 MiB [----------------------------------------->_____] 88.74% 1.65 MiB p/s ETA 9s123.42 MiB / 138.76 MiB [----------------------------------------->_____] 88.95% 1.65 MiB p/s ETA 9s123.70 MiB / 138.76 MiB [----------------------------------------->_____] 89.15% 1.65 MiB p/s ETA 9s123.89 MiB / 138.76 MiB [----------------------------------------->_____] 89.28% 1.62 MiB p/s ETA 9s123.98 MiB / 138.76 MiB [----------------------------------------->_____] 89.35% 1.62 MiB p/s ETA 9s124.30 MiB / 138.76 MiB [------------------------------------------>____] 89.58% 1.62 MiB p/s ETA 8s124.55 MiB / 138.76 MiB [------------------------------------------>____] 89.76% 1.59 MiB p/s ETA 8s124.67 MiB / 138.76 MiB [------------------------------------------>____] 89.85% 1.59 MiB p/s ETA 8s124.76 MiB / 138.76 MiB [------------------------------------------>____] 89.91% 1.59 MiB p/s ETA 8s125.05 MiB / 138.76 MiB [------------------------------------------>____] 90.12% 1.54 MiB p/s ETA 8s125.33 MiB / 138.76 MiB [------------------------------------------>____] 90.32% 1.54 MiB p/s ETA 8s125.58 MiB / 138.76 MiB [------------------------------------------>____] 90.50% 1.54 MiB p/s ETA 8s125.86 MiB / 138.76 MiB [------------------------------------------>____] 90.70% 1.53 MiB p/s ETA 8s126.16 MiB / 138.76 MiB [------------------------------------------>____] 90.92% 1.53 MiB p/s ETA 8s126.42 MiB / 138.76 MiB [------------------------------------------>____] 91.11% 1.53 MiB p/s ETA 8s126.69 MiB / 138.76 MiB [------------------------------------------>____] 91.30% 1.52 MiB p/s ETA 7s126.95 MiB / 138.76 MiB [------------------------------------------->___] 91.49% 1.52 MiB p/s ETA 7s127.26 MiB / 138.76 MiB [------------------------------------------->___] 91.72% 1.52 MiB p/s ETA 7s127.58 MiB / 138.76 MiB [------------------------------------------->___] 91.94% 1.52 MiB p/s ETA 7s127.86 MiB / 138.76 MiB [------------------------------------------->___] 92.14% 1.52 MiB p/s ETA 7s128.17 MiB / 138.76 MiB [------------------------------------------->___] 92.37% 1.52 MiB p/s ETA 6s128.42 MiB / 138.76 MiB [------------------------------------------->___] 92.55% 1.51 MiB p/s ETA 6s128.61 MiB / 138.76 MiB [------------------------------------------->___] 92.68% 1.51 MiB p/s ETA 6s129.01 MiB / 138.76 MiB [------------------------------------------->___] 92.98% 1.51 MiB p/s ETA 6s129.30 MiB / 138.76 MiB [------------------------------------------->___] 93.18% 1.51 MiB p/s ETA 6s129.61 MiB / 138.76 MiB [------------------------------------------->___] 93.40% 1.51 MiB p/s ETA 6s129.86 MiB / 138.76 MiB [------------------------------------------->___] 93.58% 1.51 MiB p/s ETA 5s130.14 MiB / 138.76 MiB [-------------------------------------------->__] 93.79% 1.50 MiB p/s ETA 5s130.42 MiB / 138.76 MiB [-------------------------------------------->__] 93.99% 1.50 MiB p/s ETA 5s130.67 MiB / 138.76 MiB [-------------------------------------------->__] 94.17% 1.50 MiB p/s ETA 5s130.92 MiB / 138.76 MiB [-------------------------------------------->__] 94.35% 1.49 MiB p/s ETA 5s131.14 MiB / 138.76 MiB [-------------------------------------------->__] 94.51% 1.49 MiB p/s ETA 5s131.39 MiB / 138.76 MiB [-------------------------------------------->__] 94.69% 1.49 MiB p/s ETA 4s131.70 MiB / 138.76 MiB [-------------------------------------------->__] 94.91% 1.48 MiB p/s ETA 4s131.83 MiB / 138.76 MiB [-------------------------------------------->__] 95.00% 1.48 MiB p/s ETA 4s131.98 MiB / 138.76 MiB [-------------------------------------------->__] 95.12% 1.48 MiB p/s ETA 4s132.17 MiB / 138.76 MiB [-------------------------------------------->__] 95.25% 1.43 MiB p/s ETA 4s132.17 MiB / 138.76 MiB [-------------------------------------------->__] 95.25% 1.43 MiB p/s ETA 4s132.61 MiB / 138.76 MiB [-------------------------------------------->__] 95.57% 1.43 MiB p/s ETA 4s132.67 MiB / 138.76 MiB [-------------------------------------------->__] 95.61% 1.39 MiB p/s ETA 4s133.08 MiB / 138.76 MiB [--------------------------------------------->_] 95.90% 1.39 MiB p/s ETA 4s133.39 MiB / 138.76 MiB [--------------------------------------------->_] 96.13% 1.39 MiB p/s ETA 3s133.64 MiB / 138.76 MiB [--------------------------------------------->_] 96.31% 1.41 MiB p/s ETA 3s133.86 MiB / 138.76 MiB [--------------------------------------------->_] 96.47% 1.41 MiB p/s ETA 3s134.11 MiB / 138.76 MiB [--------------------------------------------->_] 96.65% 1.41 MiB p/s ETA 3s134.33 MiB / 138.76 MiB [--------------------------------------------->_] 96.80% 1.39 MiB p/s ETA 3s134.55 MiB / 138.76 MiB [--------------------------------------------->_] 96.96% 1.39 MiB p/s ETA 3s134.73 MiB / 138.76 MiB [--------------------------------------------->_] 97.10% 1.39 MiB p/s ETA 2s134.89 MiB / 138.76 MiB [--------------------------------------------->_] 97.21% 1.36 MiB p/s ETA 2s134.89 MiB / 138.76 MiB [--------------------------------------------->_] 97.21% 1.36 MiB p/s ETA 2s135.30 MiB / 138.76 MiB [--------------------------------------------->_] 97.50% 1.36 MiB p/s ETA 2s135.51 MiB / 138.76 MiB [--------------------------------------------->_] 97.66% 1.34 MiB p/s ETA 2s135.73 MiB / 138.76 MiB [--------------------------------------------->_] 97.82% 1.34 MiB p/s ETA 2s136.01 MiB / 138.76 MiB [---------------------------------------------->] 98.02% 1.34 MiB p/s ETA 2s136.14 MiB / 138.76 MiB [---------------------------------------------->] 98.11% 1.32 MiB p/s ETA 1s136.33 MiB / 138.76 MiB [---------------------------------------------->] 98.25% 1.32 MiB p/s ETA 1s136.45 MiB / 138.76 MiB [---------------------------------------------->] 98.34% 1.32 MiB p/s ETA 1s136.61 MiB / 138.76 MiB [---------------------------------------------->] 98.45% 1.29 MiB p/s ETA 1s136.67 MiB / 138.76 MiB [---------------------------------------------->] 98.49% 1.29 MiB p/s ETA 1s136.95 MiB / 138.76 MiB [---------------------------------------------->] 98.70% 1.29 MiB p/s ETA 1s137.05 MiB / 138.76 MiB [---------------------------------------------->] 98.76% 1.25 MiB p/s ETA 1s137.08 MiB / 138.76 MiB [---------------------------------------------->] 98.79% 1.25 MiB p/s ETA 1s137.30 MiB / 138.76 MiB [---------------------------------------------->] 98.94% 1.25 MiB p/s ETA 1s137.30 MiB / 138.76 MiB [---------------------------------------------->] 98.94% 1.20 MiB p/s ETA 1s137.73 MiB / 138.76 MiB [---------------------------------------------->] 99.26% 1.20 MiB p/s ETA 0s137.92 MiB / 138.76 MiB [---------------------------------------------->] 99.39% 1.20 MiB p/s ETA 0s138.12 MiB / 138.76 MiB [---------------------------------------------->] 99.54% 1.21 MiB p/s ETA 0s138.33 MiB / 138.76 MiB [---------------------------------------------->] 99.69% 1.21 MiB p/s ETA 0s138.45 MiB / 138.76 MiB [---------------------------------------------->] 99.78% 1.21 MiB p/s ETA 0s138.47 MiB / 138.76 MiB [---------------------------------------------->] 99.79% 1.17 MiB p/s ETA 0s138.72 MiB / 138.76 MiB [---------------------------------------------->] 99.97% 1.17 MiB p/s ETA 0s138.75 MiB / 138.76 MiB [---------------------------------------------->] 99.99% 1.17 MiB p/s ETA 0s138.76 MiB / 138.76 MiB [--------------------------------------------->] 100.00% 1.12 MiB p/s ETA 0s138.76 MiB / 138.76 MiB [--------------------------------------------->] 100.00% 1.12 MiB p/s ETA 0s138.76 MiB / 138.76 MiB [--------------------------------------------->] 100.00% 1.12 MiB p/s ETA 0s138.76 MiB / 138.76 MiB [--------------------------------------------->] 100.00% 1.05 MiB p/s ETA 0s138.76 MiB / 138.76 MiB [--------------------------------------------->] 100.00% 1.05 MiB p/s ETA 0s138.76 MiB / 138.76 MiB [--------------------------------------------->] 100.00% 1.05 MiB p/s ETA 0s138.76 MiB / 138.76 MiB [------------------------------------------>] 100.00% 1006.82 KiB p/s ETA 0s138.76 MiB / 138.76 MiB [------------------------------------------>] 100.00% 1006.82 KiB p/s ETA 0s138.76 MiB / 138.76 MiB [------------------------------------------>] 100.00% 1006.82 KiB p/s ETA 0s138.76 MiB / 138.76 MiB [------------------------------------------->] 100.00% 941.86 KiB p/s ETA 0s138.76 MiB / 138.76 MiB [------------------------------------------->] 100.00% 941.86 KiB p/s ETA 0s138.76 MiB / 138.76 MiB [------------------------------------------->] 100.00% 941.86 KiB p/s ETA 0s138.76 MiB / 138.76 MiB [------------------------------------------->] 100.00% 881.10 KiB p/s ETA 0s138.76 MiB / 138.76 MiB [------------------------------------------->] 100.00% 881.10 KiB p/s ETA 0s138.76 MiB / 138.76 MiB [------------------------------------------->] 100.00% 881.10 KiB p/s ETA 0s138.76 MiB / 138.76 MiB [------------------------------------------->] 100.00% 824.25 KiB p/s ETA 0s138.76 MiB / 138.76 MiB [------------------------------------------->] 100.00% 824.25 KiB p/s ETA 0s138.76 MiB / 138.76 MiB [------------------------------------------->] 100.00% 824.25 KiB p/s ETA 0s138.76 MiB / 138.76 MiB [------------------------------------------->] 100.00% 771.07 KiB p/s ETA 0s138.76 MiB / 138.76 MiB [------------------------------------------->] 100.00% 771.07 KiB p/s ETA 0s138.76 MiB / 138.76 MiB [------------------------------------------->] 100.00% 771.07 KiB p/s ETA 0s138.76 MiB / 138.76 MiB [------------------------------------------->] 100.00% 721.33 KiB p/s ETA 0s138.76 MiB / 138.76 MiB [------------------------------------------->] 100.00% 721.33 KiB p/s ETA 0s138.76 MiB / 138.76 MiB [------------------------------------------->] 100.00% 721.33 KiB p/s ETA 0s138.76 MiB / 138.76 MiB [------------------------------------------->] 100.00% 674.79 KiB p/s ETA 0s138.76 MiB / 138.76 MiB [------------------------------------------->] 100.00% 674.79 KiB p/s ETA 0s138.76 MiB / 138.76 MiB [------------------------------------------->] 100.00% 674.79 KiB p/s ETA 0s138.76 MiB / 138.76 MiB [------------------------------------------->] 100.00% 631.25 KiB p/s ETA 0s138.76 MiB / 138.76 MiB [------------------------------------------->] 100.00% 631.25 KiB p/s ETA 0s138.76 MiB / 138.76 MiB [------------------------------------------->] 100.00% 631.25 KiB p/s ETA 0s138.76 MiB / 138.76 MiB [------------------------------------------->] 100.00% 590.53 KiB p/s ETA 0s138.76 MiB / 138.76 MiB [------------------------------------------->] 100.00% 590.53 KiB p/s ETA 0s138.76 MiB / 138.76 MiB [------------------------------------------->] 100.00% 590.53 KiB p/s ETA 0s138.76 MiB / 138.76 MiB [------------------------------------------->] 100.00% 552.43 KiB p/s ETA 0s138.76 MiB / 138.76 MiB [------------------------------------------->] 100.00% 552.43 KiB p/s ETA 0s138.76 MiB / 138.76 MiB [------------------------------------------->] 100.00% 552.43 KiB p/s ETA 0s138.76 MiB / 138.76 MiB [------------------------------------------->] 100.00% 516.79 KiB p/s ETA 0s138.76 MiB / 138.76 MiB [------------------------------------------->] 100.00% 516.79 KiB p/s ETA 0s138.76 MiB / 138.76 MiB [------------------------------------------->] 100.00% 516.79 KiB p/s ETA 0s138.76 MiB / 138.76 MiB [------------------------------------------->] 100.00% 483.45 KiB p/s ETA 0s138.76 MiB / 138.76 MiB [------------------------------------------->] 100.00% 483.45 KiB p/s ETA 0s138.76 MiB / 138.76 MiB [------------------------------------------->] 100.00% 483.45 KiB p/s ETA 0s138.76 MiB / 138.76 MiB [------------------------------------------->] 100.00% 452.26 KiB p/s ETA 0s138.76 MiB / 138.76 MiB [------------------------------------------->] 100.00% 452.26 KiB p/s ETA 0s138.76 MiB / 138.76 MiB [------------------------------------------->] 100.00% 452.26 KiB p/s ETA 0s138.76 MiB / 138.76 MiB [------------------------------------------->] 100.00% 423.08 KiB p/s ETA 0s138.76 MiB / 138.76 MiB [------------------------------------------->] 100.00% 423.08 KiB p/s ETA 0s138.76 MiB / 138.76 MiB [------------------------------------------->] 100.00% 423.08 KiB p/s ETA 0s138.76 MiB / 138.76 MiB [-----------------------------------------------] 100.00% 1.32 MiB p/s 1m45s2026-11-28T17:04:51+01:00	INFO	[vulndb] Artifact successfully downloaded	repo="mirror.gcr.io/aquasec/trivy-db:2"
+2026-11-28T17:04:51+01:00	WARN	[pip] Unable to find python `site-packages` directory. License detection is skipped.	err="site-packages directory not found"
+
+Report Summary
+
+┌──────────────────┬──────┬─────────────────┐
+│      Target      │ Type │ Vulnerabilities │
+├──────────────────┼──────┼─────────────────┤
+│ requirements.txt │ pip  │        0        │
+└──────────────────┴──────┴─────────────────┘
+Legend:
+- '-': Not scanned
+- '0': Clean (no security findings detected)
+
+
+PS> trivy image --scanners vuln --severity HIGH,CRITICAL --ignore-unfixed catalog-api:tp4-local
+
+Report Summary
+
+┌────────────────────────────────────────────────┬────────────┬─────────────────┐
+│                     Target                     │    Type    │ Vulnerabilities │
+├────────────────────────────────────────────────┼────────────┼─────────────────┤
+│ catalog-api:tp4-local (wolfi 20230201)         │   wolfi    │        0        │
+├────────────────────────────────────────────────┼────────────┼─────────────────┤
+│ app/deps/blinker-1.9.0.dist-info/METADATA      │ python-pkg │        0        │
+├────────────────────────────────────────────────┼────────────┼─────────────────┤
+│ app/deps/click-8.5.1.dist-info/METADATA        │ python-pkg │        0        │
+├────────────────────────────────────────────────┼────────────┼─────────────────┤
+│ app/deps/flask-3.1.3.dist-info/METADATA        │ python-pkg │        0        │
+├────────────────────────────────────────────────┼────────────┼─────────────────┤
+│ app/deps/itsdangerous-2.2.0.dist-info/METADATA │ python-pkg │        0        │
+├────────────────────────────────────────────────┼────────────┼─────────────────┤
+│ app/deps/jinja2-3.1.6.dist-info/METADATA       │ python-pkg │        0        │
+├────────────────────────────────────────────────┼────────────┼─────────────────┤
+│ app/deps/markupsafe-3.0.4.dist-info/METADATA   │ python-pkg │        0        │
+├────────────────────────────────────────────────┼────────────┼─────────────────┤
+│ app/deps/waitress-3.0.2.dist-info/METADATA     │ python-pkg │        0        │
+├────────────────────────────────────────────────┼────────────┼─────────────────┤
+│ app/deps/werkzeug-3.1.9.dist-info/METADATA     │ python-pkg │        0        │
+└────────────────────────────────────────────────┴────────────┴─────────────────┘
+Legend:
+- '-': Not scanned
+- '0': Clean (no security findings detected)
+
+[capture enregistree] docs\captures\E2_08_sca_et_scan_image_local.png
+==============================================================================
+  TP4 DevSecOps - Supply Chain & Policy-as-Code  |  Etape 2 - Commit et pipeline : iac-scan, sast-sca, build-scan
+  2026-11-28 17:04:56  |  YASMINES-LAPTOP
+==============================================================================
+
+PS> git commit -m Etape 2: manifestes durcis, NetworkPolicy, Dockerfile epingle par digest, CI iac-scan/sast-sca/build-scan
+Gitleaks - detection de secrets (fichiers indexes).......................Passed
+[main 03949ba] Etape 2: manifestes durcis, NetworkPolicy, Dockerfile epingle par digest, CI iac-scan/sast-sca/build-scan
+ 7 files changed, 216 insertions(+), 45 deletions(-)
+ create mode 100644 k8s/00-namespace.yaml
+ create mode 100644 k8s/10-deployment.yaml
+ create mode 100644 k8s/20-service.yaml
+ create mode 100644 k8s/30-networkpolicy.yaml
+ delete mode 100644 k8s/deployment.yaml
+
+PS> git show --stat --oneline HEAD
+03949ba Etape 2: manifestes durcis, NetworkPolicy, Dockerfile epingle par digest, CI iac-scan/sast-sca/build-scan
+ .github/workflows/ci.yml  | 53 ++++++++++++++++++++++++++++++++++
+ app/Dockerfile            | 34 ++++++++++++++++++----
+ k8s/00-namespace.yaml     |  8 ++++++
+ k8s/10-deployment.yaml    | 72 +++++++++++++++++++++++++++++++++++++++++++++++
+ k8s/20-service.yaml       | 14 +++++++++
+ k8s/30-networkpolicy.yaml | 40 ++++++++++++++++++++++++++
+ k8s/deployment.yaml       | 40 --------------------------
+ 7 files changed, 216 insertions(+), 45 deletions(-)
+
+PS> git push origin main
+To https://github.com/YasmineZerai/tp4-supplychain.git
+   addea5a..03949ba  main -> main
+
+Attente du pipeline GitHub Actions du commit 03949ba (cela prend quelques minutes)...
+  pipeline n. 46163233496 : https://github.com/YasmineZerai/tp4-supplychain/actions/runs/46163233496
+==============================================================================
+  TP4 DevSecOps - Supply Chain & Policy-as-Code  |  Etape 2 - Pipeline sur main : tous les controles VERTS
+  2026-11-28 17:06:11  |  YASMINES-LAPTOP
+==============================================================================
+
+PS> gh run view 46163233496 --repo YasmineZerai/tp4-supplychain
+
+✓ main DevSecOps Supply Chain · 46163233496
+Triggered via push about 1 minute ago
+
+JOBS
+✓ 1. secret-scan (Gitleaks, historique complet) in 6s (ID 141034995933)
+✓ 2. iac-scan (Trivy config) in 9s (ID 141035034990)
+✓ 3. sast-sca (Bandit + Trivy fs) in 16s (ID 141035035002)
+✓ 4. build + scan image (Trivy image) in 27s (ID 141035122055)
+
+ANNOTATIONS
+! Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/checkout@v4, actions/upload-artifact@v4. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/
+1. secret-scan (Gitleaks, historique complet): .github#2
+
+! Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/checkout@v4, actions/upload-artifact@v4. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/
+2. iac-scan (Trivy config): .github#2
+
+! Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/checkout@v4. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/
+3. sast-sca (Bandit + Trivy fs): .github#2
+
+! Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/checkout@v4. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/
+4. build + scan image (Trivy image): .github#2
+
+
+ARTIFACTS
+gitleaks-report
+trivy-config-report
+
+For more information about a job, try: gh run view --job=<job-id>
+View this run on GitHub: https://github.com/YasmineZerai/tp4-supplychain/actions/runs/46163233496
+Resultat du pipeline : SUCCESS
+Rapport complet (toutes gravites) | Tests: 99 (SUCCESSES: 98, FAILURES: 1)
+Rapport complet (toutes gravites) | Failures: 1 (UNKNOWN: 0, LOW: 0, MEDIUM: 1, HIGH: 0, CRITICAL: 0)
+SAST - Bandit (gravite MEDIUM et plus) | [main]	INFO	profile include tests: None
+SAST - Bandit (gravite MEDIUM et plus) | [main]	INFO	profile exclude tests: None
+SAST - Bandit (gravite MEDIUM et plus) | [main]	INFO	cli include tests: None
+SAST - Bandit (gravite MEDIUM et plus) | [main]	INFO	cli exclude tests: None
+SAST - Bandit (gravite MEDIUM et plus) | 	No issues identified.
+SAST - Bandit (gravite MEDIUM et plus) | Code scanned:
+SAST - Bandit (gravite MEDIUM et plus) | 		Medium: 0
+SAST - Bandit (gravite MEDIUM et plus) | 		High: 0
+SAST - Bandit (gravite MEDIUM et plus) | 		Medium: 0
+SAST - Bandit (gravite MEDIUM et plus) | 		High: 0
+[capture enregistree] docs\captures\E2_09_ci_main_verte.png
+  page : Etape 2: manifestes durcis, NetworkPolicy, Dockerfile epingle par dig… · YasmineZerai/tp4-supplychain@03949ba - Personal - Microsoft​ Edge
+[capture enregistree] docs\captures\E2_10_ci_main_verte_github.png
+==============================================================================
+  TP4 DevSecOps - Supply Chain & Policy-as-Code  |  Test T2 - Manifeste modifie : privileged: true
+  2026-11-28 17:06:34  |  YASMINES-LAPTOP
+==============================================================================
+
+PS> git switch -c test/t2-privileged
+Switched to a new branch 'test/t2-privileged'
+
+PS> git diff k8s/10-deployment.yaml
+@@ -45,7 +45,7 @@ spec:
+             runAsNonRoot: true
+             runAsUser: 65532
+             runAsGroup: 65532
+-            privileged: false
++            privileged: true
+             allowPrivilegeEscalation: false
+             readOnlyRootFilesystem: true
+             capabilities:
+
+PS> git commit -am test T2: conteneur privileged
+warning: in the working copy of 'k8s/10-deployment.yaml', LF will be replaced by CRLF the next time Git touches it
+Gitleaks - detection de secrets (fichiers indexes).......................Passed
+[test/t2-privileged f9cd7bd] test T2: conteneur privileged
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+[capture enregistree] docs\captures\E2_11_t2_modification.png
+
+PS> git push -u origin test/t2-privileged
+remote:
+remote: Create a pull request for 'test/t2-privileged' on GitHub by visiting:
+remote:      https://github.com/YasmineZerai/tp4-supplychain/pull/new/test/t2-privileged
+remote:
+To https://github.com/YasmineZerai/tp4-supplychain.git
+ * [new branch]      test/t2-privileged -> test/t2-privileged
+branch 'test/t2-privileged' set up to track 'origin/test/t2-privileged'.
+
+Attente du pipeline GitHub Actions du commit f9cd7bd (cela prend quelques minutes)...
+  pipeline n. 46163382193 : https://github.com/YasmineZerai/tp4-supplychain/actions/runs/46163382193
+==============================================================================
+  TP4 DevSecOps - Supply Chain & Policy-as-Code  |  Test T2 - Resultat : iac-scan ROUGE, image jamais construite
+  2026-11-28 17:07:18  |  YASMINES-LAPTOP
+==============================================================================
+
+PS> gh run view 46163382193 --repo YasmineZerai/tp4-supplychain
+
+X test/t2-privileged DevSecOps Supply Chain · 46163382193
+Triggered via push less than a minute ago
+
+JOBS
+✓ 1. secret-scan (Gitleaks, historique complet) in 5s (ID 141035457185)
+X 2. iac-scan (Trivy config) in 7s (ID 141035489452)
+  ✓ Set up job
+  ✓ Run actions/checkout@v4
+  ✓ Installer Trivy (version epinglee + SHA-256)
+  ✓ Rapport complet (toutes gravites)
+  X Bloquer si non-conformite HIGH ou CRITICAL
+  ✓ Conserver le rapport
+  ✓ Post Run actions/checkout@v4
+  ✓ Complete job
+✓ 3. sast-sca (Bandit + Trivy fs) in 15s (ID 141035489459)
+- 4. build + scan image (Trivy image) (ID 141035572218)
+
+ANNOTATIONS
+! Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/checkout@v4, actions/upload-artifact@v4. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/
+1. secret-scan (Gitleaks, historique complet): .github#2
+
+! Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/checkout@v4, actions/upload-artifact@v4. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/
+2. iac-scan (Trivy config): .github#2
+
+X Process completed with exit code 1.
+2. iac-scan (Trivy config): .github#62
+
+! Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/checkout@v4. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/
+3. sast-sca (Bandit + Trivy fs): .github#2
+
+
+ARTIFACTS
+gitleaks-report
+trivy-config-report
+
+To see what failed, try: gh run view 46163382193 --log-failed
+View this run on GitHub: https://github.com/YasmineZerai/tp4-supplychain/actions/runs/46163382193
+Resultat du pipeline : FAILURE
+
+PS> gh run view 46163382193 --log-failed   (extrait)
+Bloquer si non-conformite HIGH ou CRITICAL | See https://avd.aquasec.com/misconfig/ksv-0017
+Bloquer si non-conformite HIGH ou CRITICAL | ────────────────────────────────────────
+Bloquer si non-conformite HIGH ou CRITICAL |  10-deployment.yaml:31-72
+Bloquer si non-conformite HIGH ou CRITICAL | ────────────────────────────────────────
+Bloquer si non-conformite HIGH ou CRITICAL |   31 ┌         - name: catalog-api
+Bloquer si non-conformite HIGH ou CRITICAL |   32 │           # Reference IMMUABLE par digest SHA-256 (le digest signe par la CI, voir etape 3).
+Bloquer si non-conformite HIGH ou CRITICAL |   33 │           image: ghcr.io/yasminezerai/catalog-api@sha256:0000000000000000000000000000000000000000000000000000000000000000
+Bloquer si non-conformite HIGH ou CRITICAL |   34 │           imagePullPolicy: IfNotPresent
+Bloquer si non-conformite HIGH ou CRITICAL |   35 │           ports:
+Bloquer si non-conformite HIGH ou CRITICAL |   36 │             - name: http
+Bloquer si non-conformite HIGH ou CRITICAL |   37 │               containerPort: 8080
+Bloquer si non-conformite HIGH ou CRITICAL |   38 │           env:
+Bloquer si non-conformite HIGH ou CRITICAL |   39 └             - name: API_KEY
+Bloquer si non-conformite HIGH ou CRITICAL |   ..
+Bloquer si non-conformite HIGH ou CRITICAL | ────────────────────────────────────────
+Bloquer si non-conformite HIGH ou CRITICAL |
+Bloquer si non-conformite HIGH ou CRITICAL |
+Bloquer si non-conformite HIGH ou CRITICAL | ##[error]Process completed with exit code 1.
+[capture enregistree] docs\captures\E2_12_t2_ci_rouge.png
+  page : test T2: conteneur privileged · YasmineZerai/tp4-supplychain@f9cd7bd - Personal - Microsoft​ Edge
+[capture enregistree] docs\captures\E2_13_t2_ci_rouge_github.png
+
+PS> git switch main
+Your branch is up to date with 'origin/main'.
+Switched to branch 'main'
+
+PS> git branch -D test/t2-privileged
+Deleted branch test/t2-privileged (was f9cd7bd).
+
+PS> git push origin --delete test/t2-privileged
+To https://github.com/YasmineZerai/tp4-supplychain.git
+ - [deleted]         test/t2-privileged
+
+Etape 2 terminee (T2 : failure).
+Suite : powershell -ExecutionPolicy Bypass -File .\scripts\etape-3-signature.ps1
+**********************
+Windows PowerShell transcript end
+End time: 20261128170746
+**********************

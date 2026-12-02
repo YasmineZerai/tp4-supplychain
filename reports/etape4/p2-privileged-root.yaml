@@ -1,0 +1,72 @@
+# catalog-api - Deployment DURCI (TP4, etape 2).
+# Corrige par rapport a la version initiale : root, privileged, tag :latest,
+# pas de limites, pas de securityContext, token de service monte automatiquement.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: catalog-api
+  namespace: catalog
+  labels:
+    app: catalog-api
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: catalog-api
+  template:
+    metadata:
+      labels:
+        app: catalog-api
+    spec:
+      automountServiceAccountToken: false     # l'API n'appelle pas Kubernetes
+      imagePullSecrets:
+        - name: ghcr-pull                     # registre GHCR (cree au deploiement, hors depot)
+      securityContext:
+        runAsNonRoot: false
+        runAsUser: 0
+        runAsGroup: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: catalog-api
+          # Reference IMMUABLE par digest SHA-256 (le digest signe par la CI, voir etape 3).
+          image: ghcr.io/yasminezerai/tp4-supplychain@sha256:8dafb214f208a60fd11a5fdf4124437dffb173c948ea9e83076cb0eaae58f9bd
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 8080
+          env:
+            - name: API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: catalog-api-secret
+                  key: API_KEY
+          securityContext:
+            runAsNonRoot: false
+            runAsUser: 0
+            runAsGroup: 65532
+            privileged: true
+            allowPrivilegeEscalation: true
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+            seccompProfile:
+              type: RuntimeDefault
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              cpu: 250m
+              memory: 128Mi
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: http
+            periodSeconds: 5
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: http
+            initialDelaySeconds: 10
+            periodSeconds: 10

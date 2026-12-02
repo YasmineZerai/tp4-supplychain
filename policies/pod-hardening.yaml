@@ -1,0 +1,86 @@
+# Politique 2 (Enforce) : reprend les regles de durcissement de l'etape 2.
+# Tout Pod du namespace "catalog" (et tout Deployment/ReplicaSet... grace a l'autogen Kyverno)
+# qui ne les respecte pas est rejete par l'API Kubernetes.
+apiVersion: kyverno.io/v1
+kind: ClusterPolicy
+metadata:
+  name: pod-hardening
+  annotations:
+    policies.kyverno.io/title: Durcissement des Pods (etape 2)
+    policies.kyverno.io/severity: high
+spec:
+  background: true
+  rules:
+    - name: disallow-privileged
+      match:
+        any:
+          - resources:
+              kinds: ["Pod"]
+              namespaces: ["catalog"]
+      validate:
+        failureAction: Enforce
+        message: "Conteneur privilegie interdit : securityContext.privileged doit etre false."
+        pattern:
+          spec:
+            =(initContainers):
+              - =(securityContext):
+                  =(privileged): "false"
+            containers:
+              - =(securityContext):
+                  =(privileged): "false"
+    - name: require-non-root
+      match:
+        any:
+          - resources:
+              kinds: ["Pod"]
+              namespaces: ["catalog"]
+      validate:
+        failureAction: Enforce
+        message: "Execution en root interdite : runAsNonRoot: true obligatoire et runAsUser ne peut pas valoir 0."
+        anyPattern:
+          - spec:
+              securityContext:
+                runAsNonRoot: true
+                =(runAsUser): ">0"
+              containers:
+                - =(securityContext):
+                    =(runAsNonRoot): true
+                    =(runAsUser): ">0"
+          - spec:
+              =(securityContext):
+                =(runAsUser): ">0"
+              containers:
+                - securityContext:
+                    runAsNonRoot: true
+                    =(runAsUser): ">0"
+    - name: disallow-privilege-escalation
+      match:
+        any:
+          - resources:
+              kinds: ["Pod"]
+              namespaces: ["catalog"]
+      validate:
+        failureAction: Enforce
+        message: "allowPrivilegeEscalation: false obligatoire pour chaque conteneur."
+        pattern:
+          spec:
+            containers:
+              - securityContext:
+                  allowPrivilegeEscalation: "false"
+    - name: disallow-latest-tag
+      match:
+        any:
+          - resources:
+              kinds: ["Pod"]
+              namespaces: ["catalog"]
+      validate:
+        failureAction: Enforce
+        message: "Tag mutable :latest interdit (un tag absent vaut :latest) : utiliser une version immuable ou un digest SHA-256."
+        deny:
+          conditions:
+            any:
+              # "images" : variable Kyverno qui decompose chaque image (registre, nom, tag, digest).
+              # Couvre aussi "image:latest@sha256:..." (tag latest conserve a cote d'un digest).
+              - key: "{{ images.containers.*.tag }}"
+                operator: AnyIn
+                value: ["latest"]

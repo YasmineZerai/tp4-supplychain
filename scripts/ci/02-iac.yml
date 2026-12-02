@@ -1,0 +1,88 @@
+name: DevSecOps Supply Chain
+on:
+  push:
+  pull_request:
+
+# Moindre privilege : lecture seule par defaut, droits ajoutes job par job.
+permissions:
+  contents: read
+
+env:
+  GITLEAKS_VERSION: "8.30.1"
+  TRIVY_VERSION: "0.76.2"
+  SYFT_VERSION: "1.57.2"
+  COSIGN_VERSION: "2.6.4"
+  IMAGE: ghcr.io/yasminezerai/tp4-supplychain
+
+jobs:
+  # 1. Secrets : premier controle, bloquant. Tout le reste en depend (needs).
+  secret-scan:
+    name: "1. secret-scan (Gitleaks, historique complet)"
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0          # TOUT l'historique, pas seulement le dernier commit
+      - name: Installer Gitleaks (version epinglee + SHA-256)
+        run: bash .github/scripts/install-tools.sh gitleaks
+      - name: Scanner l'historique Git
+        run: gitleaks git . --redact --verbose --report-format json --report-path gitleaks-report.json
+      - name: Conserver le rapport
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: gitleaks-report
+          path: gitleaks-report.json
+
+  # 2. IaC : manifestes Kubernetes + Dockerfile. Echec si HIGH ou CRITICAL.
+  iac-scan:
+    name: "2. iac-scan (Trivy config)"
+    needs: secret-scan
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Installer Trivy (version epinglee + SHA-256)
+        run: bash .github/scripts/install-tools.sh trivy
+      - name: Rapport complet (toutes gravites)
+        run: |
+          trivy config --format json --output trivy-config.json k8s
+          trivy config --format table k8s
+          trivy config --format table app
+      - name: Bloquer si non-conformite HIGH ou CRITICAL
+        run: |
+          trivy config --severity HIGH,CRITICAL --exit-code 1 k8s
+          trivy config --severity HIGH,CRITICAL --exit-code 1 app
+      - name: Conserver le rapport
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: trivy-config-report
+          path: trivy-config.json
+
+  # 3. Controles applicatifs : SAST (Bandit) et SCA (Trivy sur les dependances).
+  sast-sca:
+    name: "3. sast-sca (Bandit + Trivy fs)"
+    needs: secret-scan
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: SAST - Bandit (gravite MEDIUM et plus)
+        run: pipx run --spec bandit==1.9.4 bandit -r app -ll
+      - name: Installer Trivy (version epinglee + SHA-256)
+        run: bash .github/scripts/install-tools.sh trivy
+      - name: SCA - dependances Python (HIGH/CRITICAL bloquants)
+        run: trivy fs --scanners vuln --severity HIGH,CRITICAL --exit-code 1 app
+
+  # 4. Construction et scan de l'image. Ne demarre QUE si les controles 2 et 3 sont verts.
+  build-scan:
+    name: "4. build + scan image (Trivy image)"
+    needs: [iac-scan, sast-sca]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Installer Trivy (version epinglee + SHA-256)
+        run: bash .github/scripts/install-tools.sh trivy
+      - name: Construire l'image
+        run: docker build -t "$IMAGE:${{ github.sha }}" app
+      - name: Scanner l'image (HIGH/CRITICAL corrigeables bloquants)
+        run: trivy image --scanners vuln,secret --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 "$IMAGE:${{ github.sha }}"

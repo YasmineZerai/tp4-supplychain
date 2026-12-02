@@ -1,0 +1,10 @@
+# Hook local pre-commit : Gitleaks analyse les modifications INDEXEES (git add) avant chaque commit.
+# Installation : pre-commit install   (le binaire gitleaks doit etre installe sur le poste)
+repos:
+  - repo: local
+    hooks:
+      - id: gitleaks
+        name: Gitleaks - detection de secrets (fichiers indexes)
+        entry: gitleaks git --pre-commit --staged --redact --verbose
+        language: system
+        pass_filenames: false

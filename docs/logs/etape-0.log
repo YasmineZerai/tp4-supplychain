@@ -1,0 +1,138 @@
+﻿**********************
+Windows PowerShell transcript start
+Start time: 20261128163032
+Username: YASMINES-LAPTOP\zerai
+RunAs User: YASMINES-LAPTOP\zerai
+Configuration Name: 
+Machine: YASMINES-LAPTOP (Microsoft Windows NT 10.0.26200.0)
+Host Application: C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe -ExecutionPolicy Bypass -File .\scripts\etape-0-prerequis.ps1
+Process ID: 5484
+PSVersion: 5.1.26100.9818
+PSEdition: Desktop
+PSCompatibleVersions: 1.0, 2.0, 3.0, 4.0, 5.0, 5.1.26100.9818
+BuildVersion: 10.0.26100.9818
+CLRVersion: 4.0.30319.42000
+WSManStackVersion: 3.0
+PSRemotingProtocolVersion: 2.3
+SerializationVersion: 1.1.0.1
+**********************
+==============================================================================
+  TP4 DevSecOps - Supply Chain & Policy-as-Code  |  Etape 0 - Outils du TP
+  2026-11-28 16:30:32  |  YASMINES-LAPTOP
+==============================================================================
+Installation de la CLI GitHub (gh) avec Scoop...
+Installing 'gh' (2.106.0) [64bit] from 'main' bucket
+gh_2.106.0_windows_amd64.zip (14.6 MB) [>                                                                                  ]   0%
+gh_2.106.0_windows_amd64.zip (14.6 MB) [>                                                                                  ]   0%
+gh_2.106.0_windows_amd64.zip (14.6 MB) [>                                                                                  ]   1%
+gh_2.106.0_windows_amd64.zip (14.6 MB) [>                                                                                  ]   1%
+gh_2.106.0_windows_amd64.zip (14.6 MB) [>                                                                                  ]   2%
+gh_2.106.0_windows_amd64.zip (14.6 MB) [>                                                                                  ]   2%
+gh_2.106.0_windows_amd64.zip (14.6 MB) [>                                                                                  ]   3%
+gh_2.106.0_windows_amd64.zip (14.6 MB) [==>                                                                                ]   4%
+gh_2.106.0_windows_amd64.zip (14.6 MB) [===>                                                                               ]   5%
+gh_2.106.0_windows_amd64.zip (14.6 MB) [====>                                                                              ]   6%
+gh_2.106.0_windows_amd64.zip (14.6 MB) [====>                                                                              ]   6%
+gh_2.106.0_windows_amd64.zip (14.6 MB) [=====>                                                                             ]   7%
+gh_2.106.0_windows_amd64.zip (14.6 MB) [======>                                                                            ]   8%
+gh_2.106.0_windows_amd64.zip (14.6 MB) [======>                                                                            ]   9%
+gh_2.106.0_windows_amd64.zip (14.6 MB) [=======>                                                                           ]  10%
+gh_2.106.0_windows_amd64.zip (14.6 MB) [========>                                                                          ]  11%
+gh_2.106.0_windows_amd64.zip (14.6 MB) [==========>                                                                        ]  13%
+gh_2.106.0_windows_amd64.zip (14.6 MB) [===========>                                                                       ]  14%
+gh_2.106.0_windows_amd64.zip (14.6 MB) [============>                                                                      ]  16%
+gh_2.106.0_windows_amd64.zip (14.6 MB) [=============>                                                                     ]  17%
+gh_2.106.0_windows_amd64.zip (14.6 MB) [===============>                                                                   ]  19%
+gh_2.106.0_windows_amd64.zip (14.6 MB) [================>                                                                  ]  21%
+gh_2.106.0_windows_amd64.zip (14.6 MB) [=================>                                                                 ]  22%
+gh_2.106.0_windows_amd64.zip (14.6 MB) [===================>                                                               ]  24%
+gh_2.106.0_windows_amd64.zip (14.6 MB) [=====================>                                                             ]  26%
+gh_2.106.0_windows_amd64.zip (14.6 MB) [=====================>                                                             ]  27%
+gh_2.106.0_windows_amd64.zip (14.6 MB) [=======================>                                                           ]  29%
+gh_2.106.0_windows_amd64.zip (14.6 MB) [=========================>                                                         ]  31%
+gh_2.106.0_windows_amd64.zip (14.6 MB) [==========================>                                                        ]  32%
+gh_2.106.0_windows_amd64.zip (14.6 MB) [===========================>                                                       ]  34%
+gh_2.106.0_windows_amd64.zip (14.6 MB) [============================>                                                      ]  35%
+gh_2.106.0_windows_amd64.zip (14.6 MB) [==============================>                                                    ]  37%
+gh_2.106.0_windows_amd64.zip (14.6 MB) [===============================>                                                   ]  39%
+gh_2.106.0_windows_amd64.zip (14.6 MB) [================================>                                                  ]  40%
+gh_2.106.0_windows_amd64.zip (14.6 MB) [==================================>                                                ]  42%
+gh_2.106.0_windows_amd64.zip (14.6 MB) [====================================>                                              ]  44%
+gh_2.106.0_windows_amd64.zip (14.6 MB) [====================================>                                              ]  45%
+gh_2.106.0_windows_amd64.zip (14.6 MB) [======================================>                                            ]  47%
+gh_2.106.0_windows_amd64.zip (14.6 MB) [========================================>                                          ]  49%
+gh_2.106.0_windows_amd64.zip (14.6 MB) [=========================================>                                         ]  50%
+gh_2.106.0_windows_amd64.zip (14.6 MB) [==========================================>                                        ]  52%
+gh_2.106.0_windows_amd64.zip (14.6 MB) [============================================>                                      ]  54%
+gh_2.106.0_windows_amd64.zip (14.6 MB) [=============================================>                                     ]  55%
+gh_2.106.0_windows_amd64.zip (14.6 MB) [==============================================>                                    ]  57%
+gh_2.106.0_windows_amd64.zip (14.6 MB) [================================================>                                  ]  59%
+gh_2.106.0_windows_amd64.zip (14.6 MB) [=================================================>                                 ]  60%
+gh_2.106.0_windows_amd64.zip (14.6 MB) [==================================================>                                ]  62%
+gh_2.106.0_windows_amd64.zip (14.6 MB) [====================================================>                              ]  64%
+gh_2.106.0_windows_amd64.zip (14.6 MB) [=====================================================>                             ]  65%
+gh_2.106.0_windows_amd64.zip (14.6 MB) [=======================================================>                           ]  67%
+gh_2.106.0_windows_amd64.zip (14.6 MB) [=======================================================>                           ]  68%
+gh_2.106.0_windows_amd64.zip (14.6 MB) [=========================================================>                         ]  70%
+gh_2.106.0_windows_amd64.zip (14.6 MB) [===========================================================>                       ]  72%
+gh_2.106.0_windows_amd64.zip (14.6 MB) [============================================================>                      ]  74%
+gh_2.106.0_windows_amd64.zip (14.6 MB) [=============================================================>                     ]  75%
+gh_2.106.0_windows_amd64.zip (14.6 MB) [===============================================================>                   ]  77%
+gh_2.106.0_windows_amd64.zip (14.6 MB) [================================================================>                  ]  78%
+gh_2.106.0_windows_amd64.zip (14.6 MB) [=================================================================>                 ]  80%
+gh_2.106.0_windows_amd64.zip (14.6 MB) [===================================================================>               ]  82%
+gh_2.106.0_windows_amd64.zip (14.6 MB) [====================================================================>              ]  83%
+gh_2.106.0_windows_amd64.zip (14.6 MB) [======================================================================>            ]  85%
+gh_2.106.0_windows_amd64.zip (14.6 MB) [======================================================================>            ]  86%
+gh_2.106.0_windows_amd64.zip (14.6 MB) [========================================================================>          ]  88%
+gh_2.106.0_windows_amd64.zip (14.6 MB) [==========================================================================>        ]  90%
+gh_2.106.0_windows_amd64.zip (14.6 MB) [===========================================================================>       ]  91%
+gh_2.106.0_windows_amd64.zip (14.6 MB) [============================================================================>      ]  93%
+gh_2.106.0_windows_amd64.zip (14.6 MB) [=============================================================================>     ]  94%
+gh_2.106.0_windows_amd64.zip (14.6 MB) [===============================================================================>   ]  96%
+gh_2.106.0_windows_amd64.zip (14.6 MB) [================================================================================>  ]  98%
+gh_2.106.0_windows_amd64.zip (14.6 MB) [=================================================================================> ]  99%
+gh_2.106.0_windows_amd64.zip (14.6 MB) [===================================================================================] 100%
+
+Checking hash of [36mgh_2.106.0_windows_amd64.zip[0m...
+OK.
+Extracting [36mgh_2.106.0_windows_amd64.zip[0m...
+Done.
+Linking ~\scoop\apps\gh\current => ~\scoop\apps\gh\2.106.0
+Creating shim for 'gh'.
+'gh' (2.106.0) was installed successfully!
+git         git version 2.42.0.windows.2
+docker      Docker 28.1.1
+kind        kind v0.33.0 go1.26.7 windows/amd64
+kubectl     Client Version: v1.32.2
+helm        v4.3.2+g8346aaa
+gitleaks    8.30.1
+pre-commit  pre-commit 4.7.0
+sops        sops 3.13.3 (latest)
+age         v1.3.2
+cosign      GitVersion: v3.1.6
+syft        Version: 1.57.2
+trivy       Version: 0.76.2
+gh          gh version 2.106.0 (2026-11-25)
+
+Docker Desktop repond.
+==============================================================================
+  TP4 DevSecOps - Supply Chain & Policy-as-Code  |  Etape 0 - Connexion de la CLI GitHub (gh)
+  2026-11-28 16:30:47  |  YASMINES-LAPTOP
+==============================================================================
+Ajout des droits 'packages' (registre GHCR) a la session gh existante...
+not logged in to any hosts. Use 'gh auth login' to authenticate with a host
+
+PS> gh auth status
+You are not logged into any GitHub hosts. To log in, run: gh auth login
+
+PS> gh repo view YasmineZerai/tp4-supplychain --json nameWithOwner,visibility,url
+To get started with GitHub CLI, please run:  gh auth login
+Alternatively, populate the GH_TOKEN environment variable with a GitHub API authentication token.
+[capture enregistree] docs\captures\E0_01_outils_et_gh.png
+
+Etape 0 terminee. Lance ensuite : powershell -ExecutionPolicy Bypass -File .\scripts\etape-1-secrets.ps1
+**********************
+Windows PowerShell transcript end
+End time: 20261128163050
+**********************

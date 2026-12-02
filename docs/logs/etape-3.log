@@ -1,0 +1,253 @@
+﻿**********************
+Windows PowerShell transcript start
+Start time: 20261128171454
+Username: YASMINES-LAPTOP\zerai
+RunAs User: YASMINES-LAPTOP\zerai
+Configuration Name: 
+Machine: YASMINES-LAPTOP (Microsoft Windows NT 10.0.26200.0)
+Host Application: C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe -NoProfile -ExecutionPolicy Bypass -File C:\Users\zerai\tp4-supplychain\scripts\etape-3-signature.ps1
+Process ID: 27704
+PSVersion: 5.1.26100.9818
+PSEdition: Desktop
+PSCompatibleVersions: 1.0, 2.0, 3.0, 4.0, 5.0, 5.1.26100.9818
+BuildVersion: 10.0.26100.9818
+CLRVersion: 4.0.30319.42000
+WSManStackVersion: 3.0
+PSRemotingProtocolVersion: 2.3
+SerializationVersion: 1.1.0.1
+**********************
+==============================================================================
+  TP4 DevSecOps - Supply Chain & Policy-as-Code  |  Etape 3 - Paire de cles Cosign (cosign generate-key-pair)
+  2026-11-28 17:14:55  |  YASMINES-LAPTOP
+==============================================================================
+
+PS> dir C:\Users\zerai\tp4-cles   (HORS du depot Git)
+cosign.key
+cosign.password
+cosign.pub
+
+PS> icacls C:\Users\zerai\tp4-cles\cosign.key
+C:\Users\zerai\tp4-cles\cosign.key YASMINES-LAPTOP\zerai:(R,W)
+
+Successfully processed 1 files; Failed processing 0 files
+
+PS> Get-Content cosign.pub
+-----BEGIN PUBLIC KEY-----
+MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEcEDMYUuoLIp1YXhNwJmllIJYOSm9
+9pqdy8wmRNlFwE0pS0et5j4c3kjBxQFWvsIqCd2Ex6gV9QVetMJbPyazMQ==
+-----END PUBLIC KEY-----
+[capture enregistree] docs\captures\E3_01_cles_cosign.png
+==============================================================================
+  TP4 DevSecOps - Supply Chain & Policy-as-Code  |  Etape 3 - Cle privee stockee dans les secrets proteges de la CI
+  2026-11-28 17:14:57  |  YASMINES-LAPTOP
+==============================================================================
+
+PS> Get-Content C:\Users\zerai\tp4-cles\cosign.key -Raw | gh secret set COSIGN_PRIVATE_KEY
+
+PS> gh secret set COSIGN_PASSWORD --body ********
+
+PS> gh secret list --repo YasmineZerai/tp4-supplychain
+COSIGN_PASSWORD	2026-11-28T16:15:00Z
+COSIGN_PRIVATE_KEY	2026-11-28T16:14:59Z
+=> GitHub chiffre ces valeurs (libsodium) ; elles ne sont jamais relisibles, ni affichees dans les journaux (masquees ***).
+[capture enregistree] docs\captures\E3_02_secrets_github.png
+  page : Actions secrets · YasmineZerai/tp4-supplychain - Personal - Microsoft​ Edge
+[capture enregistree] docs\captures\E3_03_secrets_github_page.png
+==============================================================================
+  TP4 DevSecOps - Supply Chain & Policy-as-Code  |  Etape 3 - Pipeline complet : build, scan, SBOM, push GHCR, signature
+  2026-11-28 17:15:13  |  YASMINES-LAPTOP
+==============================================================================
+
+PS> Get-Content .github\workflows\ci.yml  (job 4, etapes)
+      - name: SCA - dependances Python (HIGH/CRITICAL bloquants)
+      - name: Installer Trivy, Syft et Cosign (versions epinglees + SHA-256)
+      - name: Construire l'image
+        run: docker build -t "$IMAGE:${{ github.sha }}" app
+      - name: Scanner l'image AVANT publication (HIGH/CRITICAL corrigeables bloquants)
+          trivy image --scanners vuln,secret --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 "$IMAGE:${{ github.sha }}"
+          trivy image --format json --output trivy-image.json "$IMAGE:${{ github.sha }}"
+      - name: Generer le SBOM (Syft, CycloneDX)
+          syft "docker:$IMAGE:${{ github.sha }}" -o cyclonedx-json=sbom.cdx.json -o table
+      - name: Publier l'image sur GHCR
+          docker push "$IMAGE:${{ github.sha }}"
+          REF="$(docker inspect --format '{{index .RepoDigests 0}}' "$IMAGE:${{ github.sha }}")"
+      - name: Signer l'image (Cosign, cle privee des secrets CI)
+          cosign sign --yes --key env://COSIGN_PRIVATE_KEY --tlog-upload=false "$REF"
+          cosign attest --yes --key env://COSIGN_PRIVATE_KEY --tlog-upload=false \
+      - name: Verifier la signature avec la cle publique du depot
+          cosign verify --key cosign.pub --insecure-ignore-tlog=true "$REF" | head -c 600; echo
+          cosign verify-attestation --key cosign.pub --insecure-ignore-tlog=true --type cyclonedx "$REF" > /dev/null
+      - name: Conserver SBOM, rapport Trivy et reference de l'image
+
+PS> git commit -m Etape 3: pipeline complet - SBOM Syft, publication GHCR (ghcr.io/yasminezerai/tp4-supplychain), signature Cosign
+Gitleaks - detection de secrets (fichiers indexes).......................Passed
+[main c67e247] Etape 3: pipeline complet - SBOM Syft, publication GHCR (ghcr.io/yasminezerai/tp4-supplychain), signature Cosign
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+PS> git push origin main
+To https://github.com/YasmineZerai/tp4-supplychain.git
+   781d91f..c67e247  main -> main
+[capture enregistree] docs\captures\E3_04_pipeline_complet_commit.png
+
+Attente du pipeline GitHub Actions du commit c67e247 (cela prend quelques minutes)...
+  pipeline n. 46164160725 : https://github.com/YasmineZerai/tp4-supplychain/actions/runs/46164160725
+==============================================================================
+  TP4 DevSecOps - Supply Chain & Policy-as-Code  |  Etape 3 - Pipeline sur main : build, scan, SBOM, signature VERTS
+  2026-11-28 17:16:50  |  YASMINES-LAPTOP
+==============================================================================
+
+PS> gh run view 46164160725 --repo YasmineZerai/tp4-supplychain
+
+✓ main DevSecOps Supply Chain · 46164160725
+Triggered via push about 1 minute ago
+
+JOBS
+✓ 1. secret-scan (Gitleaks, historique complet) in 12s (ID 141037867209)
+✓ 3. sast-sca (Bandit + Trivy fs) in 14s (ID 141037939707)
+✓ 2. iac-scan (Trivy config) in 9s (ID 141037939719)
+✓ 4. build, scan, SBOM, signature (Syft + Cosign) in 45s (ID 141038012719)
+
+ANNOTATIONS
+! Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/checkout@v4, actions/upload-artifact@v4. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/
+1. secret-scan (Gitleaks, historique complet): .github#2
+
+! Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/checkout@v4. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/
+3. sast-sca (Bandit + Trivy fs): .github#2
+
+! Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/checkout@v4, actions/upload-artifact@v4. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/
+2. iac-scan (Trivy config): .github#2
+
+! Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/checkout@v4, actions/upload-artifact@v4. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/
+4. build, scan, SBOM, signature (Syft + Cosign): .github#2
+
+
+ARTIFACTS
+supply-chain
+gitleaks-report
+trivy-config-report
+
+For more information about a job, try: gh run view --job=<job-id>
+View this run on GitHub: https://github.com/YasmineZerai/tp4-supplychain/actions/runs/46164160725
+Resultat du pipeline : SUCCESS
+[capture enregistree] docs\captures\E3_05_ci_complete_verte.png
+==============================================================================
+  TP4 DevSecOps - Supply Chain & Policy-as-Code  |  Etape 3 - Journal du job 4 : publication et signature
+  2026-11-28 17:16:56  |  YASMINES-LAPTOP
+==============================================================================
+Generer le SBOM (Syft, CycloneDX) | ncurses                          6.6.20261121-r0        apk
+Generer le SBOM (Syft, CycloneDX) | ncurses-terminfo-base            6.6.20261121-r0        apk
+Generer le SBOM (Syft, CycloneDX) | openssl-4.0-libcrypto            4.0.3-r8               apk
+Generer le SBOM (Syft, CycloneDX) | openssl-4.0-libssl               4.0.3-r8               apk
+Generer le SBOM (Syft, CycloneDX) | openssl-provider-legacy-allowed  4.1.0-r1               apk
+Generer le SBOM (Syft, CycloneDX) | py3-pip-wheel                    26.3-r0                apk
+Generer le SBOM (Syft, CycloneDX) | python-3.15                      3.15.2_git20261127-r0  apk
+Generer le SBOM (Syft, CycloneDX) | python-3.15-base                 3.15.2_git20261127-r0  apk
+Generer le SBOM (Syft, CycloneDX) | python-3.15-runtime              3.15.2_git20261127-r0  apk
+Generer le SBOM (Syft, CycloneDX) | readline                         8.3-r4                 apk
+Generer le SBOM (Syft, CycloneDX) | sqlite-libs                      3.54.1-r1              apk
+Generer le SBOM (Syft, CycloneDX) | waitress                         3.0.2                  python
+Generer le SBOM (Syft, CycloneDX) | werkzeug                         3.1.9                  python
+Generer le SBOM (Syft, CycloneDX) | wolfi-baselayout                 20230201-r31           apk
+Generer le SBOM (Syft, CycloneDX) | xz                               5.8.4-r2               apk
+Generer le SBOM (Syft, CycloneDX) | zlib                             1.4-r0                 apk
+Publier l'image sur GHCR | ^[[36;1mecho "Image publiee : $REF"^[[0m
+Publier l'image sur GHCR |   SYFT_VERSION: 1.57.2
+Publier l'image sur GHCR | Image publiee : ghcr.io/yasminezerai/tp4-supplychain@sha256:8dafb214f208a60fd11a5fdf4124437dffb173c948ea9e83076cb0eaae58f9bd
+Signer l'image (Cosign, cle privee des secrets CI) |   SYFT_VERSION: 1.57.2
+Signer l'image (Cosign, cle privee des secrets CI) | Pushing signature to: ghcr.io/yasminezerai/tp4-supplychain
+Verifier la signature avec la cle publique du depot | ^[[36;1mecho "Signature et attestation SBOM valides pour $REF"^[[0m
+Verifier la signature avec la cle publique du depot | ^[[36;1m  echo "### Image publiee et signee"^[[0m
+Verifier la signature avec la cle publique du depot |   SYFT_VERSION: 1.57.2
+Verifier la signature avec la cle publique du depot |   - The cosign claims were validated
+Verifier la signature avec la cle publique du depot |   - The signatures were verified against the specified public key
+Verifier la signature avec la cle publique du depot |   - The cosign claims were validated
+Verifier la signature avec la cle publique du depot |   - The signatures were verified against the specified public key
+Verifier la signature avec la cle publique du depot | Signature et attestation SBOM valides pour ghcr.io/yasminezerai/tp4-supplychain@sha256:8dafb214f208a60fd11a5fdf4124437dffb173c948ea9e83076cb0eaae58f9bd
+Conserver SBOM, rapport Trivy et reference de l'image |   SYFT_VERSION: 1.57.2
+[capture enregistree] docs\captures\E3_06_ci_journal_signature.png
+  page : Etape 3: pipeline complet - SBOM Syft, publication GHCR (ghcr.io/yasm… · YasmineZerai/tp4-supplychain@c67e247 - Personal - Microsoft​ Edge
+[capture enregistree] docs\captures\E3_07_ci_complete_github.png
+==============================================================================
+  TP4 DevSecOps - Supply Chain & Policy-as-Code  |  Etape 3 - SBOM CycloneDX genere par Syft (artefact du pipeline)
+  2026-11-28 17:17:14  |  YASMINES-LAPTOP
+==============================================================================
+
+PS> gh run download 46164160725 --repo YasmineZerai/tp4-supplychain --name supply-chain --dir C:\Users\zerai\tp4-supplychain\reports\ci-46164160725
+
+Image         : ghcr.io/yasminezerai/tp4-supplychain@sha256:8dafb214f208a60fd11a5fdf4124437dffb173c948ea9e83076cb0eaae58f9bd
+Format        : CycloneDX 1.7  (outil : syft)
+Composants    : 1904
+   - pypi       : 8
+   - apk        : 30
+   - operating-system : 1
+   - file       : 1865
+
+Dependances Python embarquees :
+
+name         version licence     
+----         ------- -------     
+blinker      1.9.0   MIT         
+click        8.5.1   BSD-3-Clause
+flask        3.1.3   BSD-3-Clause
+itsdangerous 2.2.0   BSD-3-Clause
+jinja2       3.1.6   BSD-3-Clause
+markupsafe   3.0.4   BSD-3-Clause
+waitress     3.0.2   ZPL 2.1     
+werkzeug     3.1.9   BSD-3-Clause
+[capture enregistree] docs\captures\E3_08_sbom_cyclonedx.png
+==============================================================================
+  TP4 DevSecOps - Supply Chain & Policy-as-Code  |  Etape 3 - Verification de la signature depuis le poste (cle publique)
+  2026-11-28 17:17:17  |  YASMINES-LAPTOP
+==============================================================================
+PS> gh auth token | docker login ghcr.io -u YasmineZerai --password-stdin
+Login Succeeded
+
+PS> cosign verify --key cosign.pub --insecure-ignore-tlog=true ghcr.io/yasminezerai/tp4-supplychain@sha256:8dafb214f208a60fd11a5fdf4124437dffb173c948ea9e83076cb0eaae58f9bd
+WARNING: Skipping tlog verification is an insecure practice that lacks transparency and auditability verification for the signature.
+Verification for ghcr.io/yasminezerai/tp4-supplychain@sha256:8dafb214f208a60fd11a5fdf4124437dffb173c948ea9e83076cb0eaae58f9bd --
+The following checks were performed on each of these signatures:
+  - The cosign claims were validated
+  - The signatures were verified against the specified public key
+[{"critical":{"identity":{"docker-reference":"ghcr.io/yasminezerai/tp4-supplychain"},"image":{"docker-manifest-digest":"sha256:8dafb214f208a60fd11a5fdf4124437dffb173c948ea9e83076cb0eaae58f9bd"},"type":"cosign container image signature"},"optional":null}]
+code de sortie : 0
+
+PS> cosign tree ghcr.io/yasminezerai/tp4-supplychain@sha256:8dafb214f208a60fd11a5fdf4124437dffb173c948ea9e83076cb0eaae58f9bd
+📦 Supply Chain Security Related artifacts for an image: ghcr.io/yasminezerai/tp4-supplychain@sha256:8dafb214f208a60fd11a5fdf4124437dffb173c948ea9e83076cb0eaae58f9bd
+└── 💾 Attestations for an image tag: ghcr.io/yasminezerai/tp4-supplychain:sha256-8dafb214f208a60fd11a5fdf4124437dffb173c948ea9e83076cb0eaae58f9bd.att
+   └── 🍒 sha256:84125bb8e420dac15c9d40fda12acf6e376396df03a66e8d580d4c97b0797944
+└── 🔐 Signatures for an image tag: ghcr.io/yasminezerai/tp4-supplychain:sha256-8dafb214f208a60fd11a5fdf4124437dffb173c948ea9e83076cb0eaae58f9bd.sig
+   └── 🍒 sha256:4fa678eb7aa3c5a49c3698a0c491fa7259809f6947a938e8dc5e0f53fabf4c4a
+[capture enregistree] docs\captures\E3_09_cosign_verify_local.png
+gh.exe : gh: You need at least read:packages scope to get a package. (HTTP 403)
+At C:\Users\zerai\tp4-supplychain\scripts\etape-3-signature.ps1:120 char:9
++ $vis = (& gh api "/users/$($script:GhOwner)/packages/container/$pkg"  ...
++         ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (gh: You need at...age. (HTTP 403):String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+Visibilite du paquet GHCR : {"message":"You need at least read:packages scope to get a package.","documentation_url":"https://docs.github.com/rest/packages/packages#get-a-package-for-a-user","status":"403"}
+  page : Package tp4-supplychain - Personal - Microsoft​ Edge
+[capture enregistree] docs\captures\E3_10_paquet_ghcr.png
+==============================================================================
+  TP4 DevSecOps - Supply Chain & Policy-as-Code  |  Etape 3 - Promotion du digest signe dans le manifeste Kubernetes
+  2026-11-28 17:17:37  |  YASMINES-LAPTOP
+==============================================================================
+
+PS> git diff k8s/10-deployment.yaml
+-          image: ghcr.io/yasminezerai/catalog-api@sha256:0000000000000000000000000000000000000000000000000000000000000000
++          image: ghcr.io/yasminezerai/tp4-supplychain@sha256:8dafb214f208a60fd11a5fdf4124437dffb173c948ea9e83076cb0eaae58f9bd
+
+PS> git commit -m Etape 3: promotion du digest signe dans le manifeste (sha256:8dafb214f208)
+Gitleaks - detection de secrets (fichiers indexes).......................Passed
+[main ca10921] Etape 3: promotion du digest signe dans le manifeste (sha256:8dafb214f208)
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+PS> git push origin main
+To https://github.com/YasmineZerai/tp4-supplychain.git
+   c67e247..ca10921  main -> main
+[capture enregistree] docs\captures\E3_11_promotion_digest.png
+
+Etape 3 terminee. Suite : powershell -ExecutionPolicy Bypass -File .\scripts\etape-4-kyverno.ps1
+**********************
+Windows PowerShell transcript end
+End time: 20261128171743
+**********************
